@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<meta name="claude:search" content="{{SEARCH}}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Do+Hyeon&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sky1:#8ec6ea;--sky2:#d6ecff;--ink:#fff;--panel:rgba(16,20,34,.62);--acc:{{ACCENT}}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:linear-gradient(180deg,var(--sky1),var(--sky2));color:var(--ink);font:16px/1.5 "Gowun Dodum",system-ui,sans-serif;transition:background .4s}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#stage canvas:active{cursor:grabbing}
+header{position:fixed;left:16px;top:14px;right:16px;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.45)}
+h1{font:400 clamp(30px,5vw,48px)/1.05 "Do Hyeon",sans-serif;margin:0}
+header p{margin:6px 0 0;max-width:34em;font-size:15px;opacity:.95}
+.bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(760px,calc(100% - 24px));background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:18px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.row{display:flex;gap:10px;align-items:center;flex:1 1 300px}
+#tlabel{font:400 22px "Do Hyeon",sans-serif;min-width:5.2em;white-space:nowrap}
+input[type=range]{flex:1;accent-color:var(--acc);height:44px;font-size:16px}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;font-size:15px;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:12px;min-height:44px;padding:0 12px;cursor:pointer}
+button:hover{background:rgba(255,255,255,.22)}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#14141c}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.presets button{min-width:44px;padding:0 10px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font:400 24px "Do Hyeon",sans-serif}
+.note{position:fixed;right:16px;top:16px;font-size:13px;opacity:.85;text-align:right;max-width:16em;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+@media(max-width:640px){header p{display:none}.note{display:none}.bar{padding:8px 10px}#tlabel{font-size:19px}button{font-size:14px;padding:0 9px}.btns{gap:5px}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<header><h1>{{TITLE}}</h1><p>{{SUB}}</p></header>
+<div class="note">{{NOTE}}</div>
+<div id="loading">디오라마를 펼치는 중…</div>
+<div class="bar" role="group" aria-label="디오라마 조작">
+  <div class="row"><span id="tlabel" aria-live="off">오전 10:00</span><input id="time" type="range" min="0" max="23.99" step="0.01" value="10" aria-label="시각"></div>
+  <div class="btns presets"><button data-t="6.2">새벽</button><button data-t="12">한낮</button><button data-t="17.5">노을</button><button data-t="22">밤</button></div>
+  {{EXTRA}}
+  <div class="btns"><button id="play" aria-pressed="false" title="스페이스">시간 흐름</button><button id="spin" aria-pressed="false" title="R">회전</button><button id="tilt" aria-pressed="true" title="T">미니어처 초점</button><button id="home" title="처음 시점">처음 시점</button></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{{KIT}}
+</script>
+<script>
+{
+{{SCENE}}
+}
+</script>
+</body>
+</html>

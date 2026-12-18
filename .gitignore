@@ -1,0 +1,5 @@
+fetch/port-out/
+fetch/update.log
+img/*-full.png
+*.tmp
+__pycache__/

@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘 날씨 디오라마</title>
+<meta name="description" content="기상청 단기예보와 에어코리아 미세먼지 자료로 하늘·구름·비·눈·바람·안개가 바뀌는 3D 동네 디오라마. 전국 8개 도시를 고르고 앞으로 이틀 날씨를 넘겨 봅니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Do+Hyeon&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sky1:#8ec6ea;--sky2:#d6ecff;--ink:#fff;--panel:rgba(16,20,34,.66);--acc:#6ab0ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:linear-gradient(180deg,var(--sky1),var(--sky2));color:var(--ink);font:16px/1.5 "Gowun Dodum",system-ui,sans-serif}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+header{position:fixed;left:16px;top:14px;right:16px;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.55)}
+h1{font:400 clamp(28px,4.4vw,44px)/1.05 "Do Hyeon",sans-serif;margin:0}
+header p{margin:6px 0 0;max-width:34em;font-size:15px}
+#meta{font-size:13px;opacity:.9;margin-top:4px}
+#card{position:fixed;right:16px;top:16px;width:250px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:16px;padding:12px 14px;font-size:14px}
+#card .big{font:400 44px/1 "Do Hyeon",sans-serif}
+#card .sk{font:400 20px "Do Hyeon",sans-serif;margin-left:6px}
+#card dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:8px 0 0}
+#card dt{opacity:.75}#card dd{margin:0}
+.pm{display:inline-block;padding:0 6px;border-radius:6px;font-size:12px;color:#111}
+#card .when{font-size:13px;opacity:.85;margin-bottom:4px}
+.bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(860px,calc(100% - 24px));background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:18px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.row{display:flex;gap:10px;align-items:center;flex:1 1 320px}
+#flabel{font:400 20px "Do Hyeon",sans-serif;min-width:7.5em;white-space:nowrap}
+input[type=range]{flex:1;accent-color:var(--acc);height:44px}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;font-size:15px;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:12px;min-height:44px;padding:0 12px;cursor:pointer}
+button:hover{background:rgba(255,255,255,.22)}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#14141c}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#cities button{min-width:52px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font:400 24px "Do Hyeon",sans-serif}
+.src{position:fixed;left:16px;bottom:150px;font-size:11px;opacity:.8;max-width:22em;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+#hid{display:none}
+@media(max-width:720px){header p{display:none}#card{top:auto;bottom:178px;right:10px;width:200px;padding:8px 10px}#card .big{font-size:32px}.src{display:none}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<header><h1>오늘 날씨 디오라마</h1><p>기상청 초단기실황·단기예보와 에어코리아 미세먼지를 받아 작은 동네의 하늘을 바꿉니다. 구름 양, 비와 눈, 바람 방향과 세기, 미세먼지 안개가 실제 값을 따릅니다.</p><div id="meta">자료를 불러오는 중…</div></header>
+<div id="card" aria-live="polite"></div>
+<p class="src">자료: 기상청_단기예보 조회서비스, 한국환경공단_에어코리아_대기오염정보(공공데이터포털). 미세먼지는 시도 측정소 평균이고 예보 시각에도 받은 시각 값을 씁니다.</p>
+<div id="loading">하늘을 받아 오는 중…</div>
+<input id="time" type="range" min="0" max="23.99" step="0.01" value="12" hidden aria-hidden="true">
+<span id="tlabel" hidden></span>
+<div class="bar" role="group" aria-label="디오라마 조작">
+  <div class="btns" id="cities" role="group" aria-label="도시"></div>
+  <div class="row"><span id="flabel">지금</span><input id="fc" type="range" min="0" max="48" step="1" value="0" aria-label="예보 시각"></div>
+  <div class="btns"><button id="play" aria-pressed="false" title="스페이스">예보 넘기기</button><button id="tilt" aria-pressed="true" title="T">미니어처</button><button id="spin" aria-pressed="false" title="R">회전</button></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="../lib/kit.js"></script>
+<script>
+{
+const T = THREE, $ = id => document.getElementById(id);
+K.init({ cam: [13, 12.5, 17.5], target: [0, .6, 0], fov: 34, shadow: 11, sunAz: .5, maxD: 60, spin: false });
+K.seed(4242);
+K.speed = 0; // 시각은 예보 슬라이더가 정한다
+const W = 16, D = 12;
+const L = c => new T.MeshLambertMaterial({ color: c });
+
+// ---------- 동네 ----------
+const trees = [];
+function build() {
+  K.slab(W, D, [[.5, 0x5e4a3c], [.45, 0x77583f], [.3, 0x8e6a4a], [.1, 0x84a468]]);
+  const y0 = .001;
+  // 강
+  K.box(-5.4, y0, 0, 2.6, .012, D - .02, 0xb8a888); // 모래 강둑
+  K.water({ W: 2.1, D: D - .04, y: .05, baseY: .0, x: -5.4, color: 0x3a8fc0 });
+  // 다리
+  K.box(-5.4, .05, 1.5, 2.8, .08, .9, 0xb8b2a8); for (const z of [1.1, 1.9]) K.box(-5.4, .13, z, 2.8, .12, .05, 0x8a8478);
+  // 길
+  K.box(1, y0, 1.5, 12.6, .02, .9, 0x4a4d52); for (let x = -5; x < 7; x += .8) K.box(x, y0 + .021, 1.5, .4, .003, .04, 0xf2f2ee);
+  K.box(3.2, y0, -2.5, .8, .02, 7, 0x4a4d52);
+  // 집들
+  const roofs = [0xc0533a, 0x3d6fa8, 0x5a8a4a, 0x8a5a3a, 0xd08a3a, 0x6a6a7a];
+  for (let i = 0; i < 7; i++) {
+    const x = -3 + i * 1.05, z = 3.1 + (i % 2) * .25;
+    K.box(x, 0, z, .8, .55, .8, K.pick([0xf2ead8, 0xe8dcc4, 0xdfe6ea, 0xf0e0d0]));
+    K.gable(x, .55, z, .8, .8, .38, K.pick(roofs), 0, .08);
+    K.box(x, .12, z - .41, .22, .2, .02, 0xffe6b0, 0, 'glow');
+  }
+  for (let i = 0; i < 5; i++) {
+    const x = -2.6 + i * 1.15, z = -.2;
+    K.box(x, 0, z, .85, .5, .75, K.pick([0xf2ead8, 0xe8dcc4, 0xdfe6ea]));
+    K.gable(x, .5, z, .85, .75, .35, K.pick(roofs), 0, .08);
+    K.box(x, .12, z + .38, .22, .2, .02, 0xffe6b0, 0, 'glow');
+  }
+  // 아파트
+  for (let i = 0; i < 3; i++) {
+    const x = 5.2 + (i % 2) * 1.6, z = -3.6 + i * 2.2, h = 2.4 + i * .5;
+    K.box(x, 0, z, 1.2, h, 1.0, 0xe4e2dc);
+    for (let f = 0; f < Math.floor(h / .3); f++) for (let k = 0; k < 3; k++) K.box(x - .38 + k * .38, .15 + f * .3, z + .51, .22, .14, .02, 0xffe6b0, 0, 'glow');
+    K.box(x, h, z, 1.24, .06, 1.04, 0x9aa0a6);
+  }
+  // 학교 운동장
+  K.box(.4, y0, -3.4, 4, .012, 2.6, 0xc8a878); K.box(.4, 0, -5.1, 3.6, .9, .7, 0xe8e0d0); K.box(.4, .9, -5.1, 3.7, .05, .75, 0x9a8a7a);
+  // 산
+  for (const [x, z, r, h] of [[-6.6, -5, 1.9, 2.2], [-4.3, -5.4, 1.5, 1.6], [7.2, 5, 1.2, 1.1]]) {
+    const g = new T.ConeGeometry(r, h, 9, 3); g.translate(0, h / 2, 0); K.place(g, 0x6f9a55, x, 0, z, K.rnd() * 6, 'solid', { j: .08 });
+  }
+  // 나무 (바람에 흔들리는 것은 따로)
+  for (let i = 0; i < 26; i++) {
+    const x = K.rr(-3.8, 7.4), z = K.pick([2.3, .8, -1.3, 4.3, -2.0]) + K.rr(-.2, .2);
+    if (Math.abs(x - 3.2) < .6) continue;
+    swayTree(x, z, K.rr(.45, .75));
+  }
+  flag(-1.2, -2.0); thermo(2.0, -2.2); clouds(); precip(); snowCover(); stars(); cars();
+}
+function swayTree(x, z, s) {
+  const g = new T.Group(); g.position.set(x, 0, z);
+  const tr = new T.Mesh(new T.CylinderGeometry(.05 * s, .08 * s, .6 * s, 6), L(0x7a5536)); tr.position.y = .3 * s; g.add(tr);
+  const lf = new T.Mesh(new T.IcosahedronGeometry(.42 * s, 0), L(K.pick([0x5f9b4c, 0x4f8a3e, 0x6aa24a]))); lf.position.y = .85 * s; g.add(lf);
+  g.traverse(o => o.castShadow = true); K.scene.add(g); trees.push([g, K.rnd() * 6]);
+}
+let flagMesh, pole;
+function flag(x, z) {
+  K.cyl(x, 0, z, .025, .03, 1.6, 0xdddddd, 6);
+  pole = new T.Group(); pole.position.set(x, 1.45, z); K.scene.add(pole);
+  const g = new T.PlaneGeometry(.6, .36, 8, 1); g.translate(.3, 0, 0);
+  flagMesh = new T.Mesh(g, new T.MeshLambertMaterial({ color: 0xffffff, side: T.DoubleSide, map: flagTex() })); flagMesh.castShadow = true; pole.add(flagMesh);
+  flagMesh.userData.base = g.attributes.position.array.slice();
+}
+function flagTex() { const c = document.createElement('canvas'); c.width = 96; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 96, 64); x.fillStyle = '#e0533a'; x.fillRect(0, 0, 96, 22); x.fillStyle = '#2f74c0'; x.fillRect(0, 42, 96, 22); return new T.CanvasTexture(c); }
+let thermoTex, thermoCtx;
+function thermo(x, z) {
+  K.cyl(x, 0, z, .04, .05, 1.1, 0x8a9096, 6);
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; thermoCtx = c.getContext('2d'); thermoTex = new T.CanvasTexture(c);
+  const m = new T.Mesh(new T.PlaneGeometry(1.1, .55), new T.MeshBasicMaterial({ map: thermoTex })); m.position.set(x, 1.35, z + .03); K.scene.add(m);
+  const b = new T.Mesh(new T.BoxGeometry(1.16, .6, .05), L(0x2b2e33)); b.position.set(x, 1.35, z - .01); K.scene.add(b);
+}
+function drawThermo(t, label) {
+  const x = thermoCtx; x.fillStyle = '#10161f'; x.fillRect(0, 0, 256, 128);
+  x.fillStyle = t == null ? '#999' : t <= 0 ? '#7cc8ff' : t >= 25 ? '#ff8a5a' : '#ffd75e';
+  x.font = 'bold 64px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(t == null ? '--' : `${t.toFixed(1)}°`, 128, 56); x.font = '22px sans-serif'; x.fillStyle = '#cfd8e6'; x.fillText(label, 128, 108);
+  thermoTex.needsUpdate = true;
+}
+// 구름: 덩어리 18개를 만들어 두고 하늘 상태에 따라 보인다
+const CL = [];
+function clouds() {
+  for (let i = 0; i < 18; i++) {
+    const g = new T.Group(), m = new T.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: .95 });
+    const n = 3 + Math.floor(K.rnd() * 3);
+    for (let k = 0; k < n; k++) { const s = new T.Mesh(new T.IcosahedronGeometry(K.rr(.35, .6), 1), m); s.position.set(k * .5 - n * .25, K.rr(-.1, .2), K.rr(-.3, .3)); s.scale.y = .7; g.add(s); }
+    g.position.set(K.rr(-11, 11), K.rr(5.6, 7.0), K.rr(-9, 4)); g.userData = { m, k: i / 18 };
+    K.scene.add(g); CL.push(g);
+  }
+}
+// 비·눈 입자
+let rain, snow;
+const NR = 2600, NS = 1800, BOX = { x: 18, y: 7, z: 14 };
+function precip() {
+  const rp = new Float32Array(NR * 6);
+  for (let i = 0; i < NR; i++) { const x = K.rr(-9, 9), y = K.rr(0, 7), z = K.rr(-7, 7); rp.set([x, y, z, x, y - .22, z], i * 6); }
+  const rg = new T.BufferGeometry(); rg.setAttribute('position', new T.BufferAttribute(rp, 3));
+  rain = new T.LineSegments(rg, new T.LineBasicMaterial({ color: 0xbcd4ee, transparent: true, opacity: .55 })); rain.frustumCulled = false; rain.visible = false; K.scene.add(rain);
+  const sp = new Float32Array(NS * 3); for (let i = 0; i < NS; i++) sp.set([K.rr(-9, 9), K.rr(0, 7), K.rr(-7, 7)], i * 3);
+  const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(sp, 3));
+  snow = new T.Points(sg, new T.PointsMaterial({ color: 0xffffff, size: .07, transparent: true, opacity: .95 })); snow.frustumCulled = false; snow.visible = false; K.scene.add(snow);
+}
+let snowPlane;
+function snowCover() {
+  snowPlane = new T.Mesh(new T.BoxGeometry(W - .2, .01, D - .2), new T.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+  snowPlane.position.y = .03; snowPlane.renderOrder = 2; K.scene.add(snowPlane);
+}
+let starMat;
+function stars() {
+  const sp = [];
+  for (let i = 0; i < 500; i++) { const th = K.rnd() * 6.283, ph = K.rr(.08, 1.3), R = 150; sp.push(Math.cos(th) * Math.cos(ph) * R, Math.sin(ph) * R, Math.sin(th) * Math.cos(ph) * R); }
+  const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(sp, 3));
+  starMat = new T.PointsMaterial({ color: 0xffffff, size: 1.3, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false });
+  K.scene.add(new T.Points(sg, starMat));
+}
+function cars() {
+  const cs = [];
+  for (let i = 0; i < 5; i++) {
+    const c = new T.Group(); const b = new T.Mesh(new T.BoxGeometry(.4, .14, .2), L(K.pick([0xe0533a, 0x3d7fd1, 0xf2f2ee, 0x2b2e33, 0xf2c94c]))); b.position.y = .09;
+    const tp = new T.Mesh(new T.BoxGeometry(.22, .09, .18), L(0x2b2e33)); tp.position.y = .2; c.add(b, tp); c.traverse(o => o.castShadow = true); K.scene.add(c); cs.push([c, i / 5, i % 2]);
+  }
+  K.updaters.push((dt, t) => cs.forEach(([c, o, dir]) => { const u = (o + t * .025) % 1, x = dir ? -5.4 + u * 12.6 : 7.2 - u * 12.6; c.position.set(x, 0, dir ? 1.7 : 1.3); c.rotation.y = dir ? 0 : Math.PI; }));
+}
+
+// ---------- 날씨 상태 ----------
+const SKY = { '1': '맑음', '3': '구름많음', '4': '흐림' };
+const PTY = { '0': '', '1': '비', '2': '비/눈', '3': '눈', '4': '소나기', '5': '빗방울', '6': '빗방울눈날림', '7': '눈날림' };
+const pmGrade = (v, k) => v == null ? ['--', '#999'] : (k === 25 ? [[15, '좋음', '#5fb3ff'], [35, '보통', '#7ed87a'], [75, '나쁨', '#ffb347'], [1e9, '매우나쁨', '#ff5a5a']] : [[30, '좋음', '#5fb3ff'], [80, '보통', '#7ed87a'], [150, '나쁨', '#ffb347'], [1e9, '매우나쁨', '#ff5a5a']]).find(g => v <= g[0]).slice(1);
+let DATA, city = 0, idx = 0, W8 = null;
+const cur = { cloud: 0, dark: 0, rain: 0, snow: 0, wind: 2, dir: 0, haze: 0, cover: 0, lgt: 0 };
+const goal = { ...cur };
+function stateOf(c, i) {
+  if (i === 0) {
+    const n = c.now; const p = n.pty || '0';
+    return { label: '지금', time: n.base, tmp: n.t1h, sky: n.sky, pty: p, rn: n.rn1, reh: n.reh, wsd: n.wsd, vec: n.vec, lgt: +n.lgt || 0 };
+  }
+  const f = c.fcst[i - 1]; const pcp = parseFloat(f.pcp) || (/미만/.test(f.pcp || '') ? .5 : 0);
+  return { label: '예보', time: f.t, tmp: f.tmp, sky: f.sky, pty: f.pty || '0', rn: pcp, reh: f.reh, wsd: f.wsd, vec: f.vec, pop: f.pop, sno: f.sno, lgt: 0 };
+}
+const hourOf = s => +s.slice(8, 10) + (+s.slice(10, 12)) / 60;
+const whenTxt = s => `${+s.slice(4, 6)}월 ${+s.slice(6, 8)}일 ${s.slice(8, 10)}시`;
+function apply() {
+  const c = DATA.cities[city], s = stateOf(c, idx), a = c.air;
+  const rainy = ['1', '2', '4', '5', '6'].includes(s.pty), snowy = ['2', '3', '6', '7'].includes(s.pty);
+  goal.cloud = s.sky === '4' ? 1 : s.sky === '3' ? .6 : .15;
+  if (s.pty !== '0') goal.cloud = 1;
+  goal.dark = s.sky === '4' ? .55 : s.sky === '3' ? .2 : 0; if (s.pty !== '0') goal.dark = .7;
+  const inten = Math.max(.25, Math.min(1, (s.rn || 0) / 6));
+  goal.rain = rainy ? inten * (s.pty === '5' ? .4 : 1) : 0;
+  goal.snow = snowy ? (s.pty === '7' ? .4 : .9) : 0;
+  goal.wind = s.wsd ?? 2; goal.dir = s.vec ?? 0;
+  goal.haze = Math.min(1, ((a.pm25 ?? 15) - 8) / 70) + (s.reh > 90 && !rainy ? .25 : 0);
+  goal.cover = (snowy || (s.tmp != null && s.tmp <= 0 && s.sno && s.sno !== '적설없음')) ? .8 : 0;
+  goal.lgt = s.lgt;
+  K.setTime(hourOf(s.time));
+  $('flabel').textContent = idx === 0 ? '지금 ' + s.time.slice(8, 10) + ':' + s.time.slice(10, 12) : whenTxt(s.time);
+  drawThermo(s.tmp, c.name);
+  const [g10, c10] = pmGrade(a.pm10, 10), [g25, c25] = pmGrade(a.pm25, 25);
+  const wdir = s.vec == null ? '' : ['북', '북동', '동', '남동', '남', '남서', '서', '북서'][Math.round(s.vec / 45) % 8] + '풍';
+  $('card').innerHTML = `<div class="when">${c.name} · ${idx === 0 ? '초단기실황 ' + whenTxt(s.time) : '단기예보 ' + whenTxt(s.time)}</div>
+    <div><span class="big">${s.tmp == null ? '--' : s.tmp.toFixed(idx ? 0 : 1)}°</span><span class="sk">${PTY[s.pty] || SKY[s.sky] || ''}</span></div>
+    <dl><dt>하늘</dt><dd>${SKY[s.sky] || '-'}${s.pop != null ? ` · 강수확률 ${s.pop}%` : ''}</dd>
+    <dt>강수</dt><dd>${s.pty === '0' ? '없음' : (PTY[s.pty] + (s.rn ? ` ${s.rn}mm` : ''))}</dd>
+    <dt>바람</dt><dd>${wdir} ${s.wsd ?? '-'}m/s</dd>
+    <dt>습도</dt><dd>${s.reh ?? '-'}%</dd>
+    <dt>미세먼지</dt><dd>${a.pm10 ?? '-'}㎍/㎥ <span class="pm" style="background:${c10}">${g10}</span></dd>
+    <dt>초미세</dt><dd>${a.pm25 ?? '-'}㎍/㎥ <span class="pm" style="background:${c25}">${g25}</span></dd></dl>`;
+}
+
+// 매 프레임: 목표 값으로 천천히 옮기고 장면에 반영
+const fogCol = new T.Color(), tmpC = new T.Color(), hazeC = new T.Color(0xc8b89a), grayC = new T.Color(0x8a9098);
+let lastBg = new T.Color();
+K.timeHooks.push(() => { lastBg.copy(K.scene.background); });
+function tick(dt, t) {
+  for (const k in cur) cur[k] += (goal[k] - cur[k]) * Math.min(1, dt * (k === 'dir' ? 1 : 1.6));
+  // 하늘색: 흐림은 회색으로, 미세먼지는 누런 안개로
+  tmpC.copy(lastBg).lerp(grayC.clone().multiplyScalar(1 - K.night * .8), cur.dark * .8).lerp(hazeC.clone().multiplyScalar(1 - K.night * .8), cur.haze * .45);
+  K.scene.background = tmpC;
+  fogCol.copy(tmpC);
+  if (!K.scene.fog) K.scene.fog = new T.Fog(fogCol, 10, 80);
+  K.scene.fog.color.copy(fogCol);
+  K.scene.fog.near = 8 + (1 - cur.haze) * 20; K.scene.fog.far = 26 + (1 - cur.haze) * 70 - cur.rain * 10;
+  K.sun.intensity *= 1; // 키트가 시각으로 정한 값에 흐림을 곱한다
+  K.sun.intensity = baseSun * (1 - cur.dark * .75);
+  starMat.opacity = K.night * .8 * (1 - cur.cloud);
+  // 구름
+  const wr = (cur.dir + 180) * Math.PI / 180; // 바람이 불어 가는 쪽 (북=-z)
+  const vx = Math.sin(wr) * (.15 + cur.wind * .06), vz = -Math.cos(wr) * (.15 + cur.wind * .06);
+  CL.forEach((g, i) => {
+    const on = g.userData.k < cur.cloud; const m = g.userData.m;
+    m.opacity += ((on ? .95 : 0) - m.opacity) * Math.min(1, dt * 2); g.visible = m.opacity > .02;
+    const shade = 1 - cur.dark * .55 - K.night * .6; m.color.setRGB(shade, shade, shade * 1.02);
+    g.position.x += vx * dt; g.position.z += vz * dt;
+    if (g.position.x > 12) g.position.x = -12; if (g.position.x < -12) g.position.x = 12;
+    if (g.position.z > 9) g.position.z = -9; if (g.position.z < -9) g.position.z = 9;
+  });
+  // 비
+  rain.visible = cur.rain > .02; rain.material.opacity = .55 * Math.min(1, cur.rain * 1.5);
+  if (rain.visible) {
+    const p = rain.geometry.attributes.position.array, fall = dt * 9, sx = vx * dt * 1.2, sz = vz * dt * 1.2, nAct = Math.floor(NR * cur.rain);
+    for (let i = 0; i < NR; i++) {
+      const o = i * 6; if (i >= nAct) { p[o + 1] = p[o + 4] = -50; continue; }
+      if (p[o + 1] < -1) { p[o + 1] = K.rr(0, 7); }
+      p[o] += sx; p[o + 2] += sz; p[o + 1] -= fall;
+      if (p[o + 1] < 0) { p[o] = K.rr(-9, 9); p[o + 2] = K.rr(-7, 7); p[o + 1] = 7; }
+      p[o + 3] = p[o] - vx * .04; p[o + 5] = p[o + 2] - vz * .04; p[o + 4] = p[o + 1] - .22;
+    }
+    rain.geometry.attributes.position.needsUpdate = true;
+  }
+  snow.visible = cur.snow > .02; snow.material.opacity = Math.min(1, cur.snow * 1.2);
+  if (snow.visible) {
+    const p = snow.geometry.attributes.position.array, nAct = Math.floor(NS * cur.snow);
+    for (let i = 0; i < NS; i++) {
+      const o = i * 3; if (i >= nAct) { p[o + 1] = -50; continue; }
+      if (p[o + 1] < -1) p[o + 1] = K.rr(0, 7);
+      p[o + 1] -= dt * .8; p[o] += (vx * .6 + Math.sin(t * 1.3 + i) * .15) * dt; p[o + 2] += (vz * .6 + Math.cos(t + i) * .12) * dt;
+      if (p[o + 1] < 0) { p[o] = K.rr(-9, 9); p[o + 2] = K.rr(-7, 7); p[o + 1] = 7; }
+    }
+    snow.geometry.attributes.position.needsUpdate = true;
+  }
+  snowPlane.material.opacity = cur.cover * .85;
+  // 바람: 깃발과 나무
+  pole.rotation.y = Math.atan2(-vz, vx);
+  const fp = flagMesh.geometry.attributes.position.array, base = flagMesh.userData.base, amp = .02 + Math.min(.08, cur.wind * .012);
+  for (let i = 0; i < fp.length; i += 3) { const x = base[i]; fp[i + 2] = Math.sin(x * 9 - t * (4 + cur.wind)) * amp * x * 3; fp[i + 1] = base[i + 1] - x * Math.max(0, .5 - cur.wind * .08) * .6; }
+  flagMesh.geometry.attributes.position.needsUpdate = true;
+  trees.forEach(([g, ph]) => { const s = Math.min(.18, cur.wind * .02); g.rotation.z = -Math.sin(wr) * s * .6 + Math.sin(t * 2.2 + ph) * s * .4; g.rotation.x = -Math.cos(wr) * s * .6 * -1; });
+  // 번개
+  if (cur.lgt > .5 && Math.random() < dt * .4) flash = .25;
+  if (flash > 0) { flash -= dt; K.amb.intensity = 1.2; }
+}
+let flash = 0, baseSun = 1;
+K.timeHooks.push(() => { baseSun = K.sun.intensity; });
+
+let playAcc = 0;
+async function main() {
+  DATA = await (await fetch('../data/weather.json', { cache: 'no-cache' })).json();
+  $('meta').textContent = `자료 받은 시각 ${DATA.at} (한국 시각) · 8개 도시`;
+  const q = new URLSearchParams(location.search).get('city');
+  const qi = DATA.cities.findIndex(c => c.name === q); if (qi >= 0) city = qi;
+  $('cities').innerHTML = DATA.cities.map((c, i) => `<button data-c="${i}" aria-pressed="${i === city}">${c.name}</button>`).join('');
+  $('cities').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; city = +b.dataset.c; document.querySelectorAll('#cities button').forEach(x => x.setAttribute('aria-pressed', x === b)); apply(); };
+  $('fc').max = DATA.cities[0].fcst.length;
+  $('fc').oninput = () => { idx = +$('fc').value; apply(); };
+  K.boot(build);
+  K.updaters.push((dt, t) => {
+    if (K.playing) { playAcc += dt; if (playAcc > 1.2) { playAcc = 0; idx = (idx + 1) % (+$('fc').max + 1); $('fc').value = idx; apply(); } }
+    tick(dt, t);
+  });
+  apply();
+  for (const k in goal) cur[k] = goal[k];
+}
+main().catch(e => { $('loading').textContent = '자료를 읽지 못했습니다: ' + e.message; console.error(e); });
+}
+</script>
+</body>
+</html>
