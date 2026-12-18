@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>실데이터 디오라마</title>
-<meta name="claude:search" content="공공데이터 API 자료로 움직이는 3D 미니어처 디오라마 네 점을 모은 갤러리. 인천공항 운항, 전국 날씨와 미세먼지, 부산항 신항 디지털 트윈, 부산진역 컨테이너 야드를 카드에서 골라 열고 돌려 볼 수 있습니다. 어두운 바탕에 사진 카드가 놓인 전시관 모양입니다.">
+<meta name="claude:search" content="공공데이터 API 자료로 움직이는 3D 미니어처 디오라마 다섯 점을 모은 갤러리. 인천공항 운항, 전국 날씨와 미세먼지, 부산항 신항 디지털 트윈, 인천신항 실데이터 트윈, 부산진역 컨테이너 야드를 카드에서 골라 열고 돌려 볼 수 있습니다. 어두운 바탕에 사진 카드가 놓인 전시관 모양입니다.">
 <meta name="description" content="공공데이터 API로 움직이는 3D 디오라마 모음. 인천공항 운항, 전국 날씨와 미세먼지, 부산항 신항 입출항.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Do+Hyeon&display=swap" rel="stylesheet">
@@ -42,6 +42,7 @@ const D = [
   { u: 'airport/', img: 'img/airport.jpg', t: '인천공항 운항 디오라마', d: '오늘 인천공항 여객편 도착·출발 1,100여 편이 변경 시각에 맞춰 내려앉고 떠오릅니다. 오른쪽 안내판에서 편을 누르면 그 비행기로 시간이 옮겨 갑니다.', s: '인천국제공항공사_여객편 운항현황(다국어)', f: 'data/airport.json' },
   { u: 'weather/', img: 'img/weather.jpg', t: '오늘 날씨 디오라마', d: '전국 8개 도시를 골라 지금 날씨와 앞으로 이틀 예보를 넘겨 봅니다. 구름 양, 비와 눈, 바람 방향, 미세먼지 안개가 실제 값을 따릅니다.', s: '기상청_단기예보 조회서비스, 에어코리아_대기오염정보', f: 'data/weather.json' },
   { u: 'sinhang/', img: 'img/sinhang.jpg', t: '부산항 신항 디지털 트윈', d: '실제 해안선 위 컨테이너 터미널에 해양수산부 입출항 신고대로 배가 들어와 선석에 붙습니다. 실제 컨테이너 번호 하나를 골라 하루 동안 따라갑니다.', s: '해양수산부_선박운항정보·외항화물컨테이너정보·항만시설 및 하역능력정보, Overture Maps', f: null },
+  { u: 'incheon/', img: 'img/incheon.jpg', t: '인천신항 실데이터 트윈', d: '인천신항 두 터미널의 실제 선석 배정과 안벽크레인별 작업 실적대로 배가 붙고 크레인이 움직입니다. 실제 컨테이너 번호 하나를 골라 양하부터 게이트 반출 예정 시각까지 따라갑니다.', s: '인천항만공사_인천항 컨테이너 정보 조회 서비스 · 아이컨홈페이지 터미널 정보 조회 서비스, Overture Maps', f: null },
   { u: 'busanjin/', img: 'img/busanjin.jpg', t: '부산진역 컨테이너 야드', d: '한국철도공사가 공개한 부산진 CY 컨테이너 2,907개를 블록·베이·열·단 그대로 쌓았습니다. 번호로 찾고, 도착역별 철도 직반출입 실적도 봅니다. 야드의 땅 위 배치는 추정입니다.', s: '한국철도공사_부산진CY운영 컨테이너 위치정보·컨테이너 코드·도착역별직반출입집계·화차제원 코드, Overture Maps, OpenStreetMap', f: null },
 ];
 const at = {};

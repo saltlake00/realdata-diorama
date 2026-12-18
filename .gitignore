@@ -3,3 +3,4 @@ fetch/update.log
 img/*-full.png
 *.tmp
 __pycache__/
+fetch/incheon-out/

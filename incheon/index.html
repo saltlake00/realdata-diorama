@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>인천신항 컨테이너 실데이터 트윈</title>
+<meta name="claude:search" content="인천신항 컨테이너 터미널(선광신컨테이너터미널 SNCT, 한진인천컨테이너터미널 HJIT) 3D 디지털 트윈 디오라마. 인천항만공사 공공데이터 API의 선석배정, 안벽크레인별 본선작업 실적, 양적하 컨테이너 번호, 반출입 예정, 게이트 혼잡도를 2026년 12월 18일 기준으로 구워 넣었고, 지형·안벽·건물은 Overture Maps 공개 지도. 크레인 한 번 한 번의 동작과 야드 위치는 모의.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Do+Hyeon&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sky1:#8ec6ea;--sky2:#d6ecff;--ink:#fff;--panel:rgba(16,20,34,.62);--acc:#8fc3ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:linear-gradient(180deg,var(--sky1),var(--sky2));color:var(--ink);font:16px/1.5 "Gowun Dodum",system-ui,sans-serif;transition:background .4s}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#stage canvas:active{cursor:grabbing}
+header{position:fixed;left:16px;top:14px;right:16px;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.45)}
+h1{font:400 clamp(30px,5vw,48px)/1.05 "Do Hyeon",sans-serif;margin:0}
+header p{margin:6px 0 0;max-width:34em;font-size:15px;opacity:.95}
+.bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(760px,calc(100% - 24px));background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:18px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.row{display:flex;gap:10px;align-items:center;flex:1 1 300px}
+#tlabel{font:400 22px "Do Hyeon",sans-serif;min-width:5.2em;white-space:nowrap}
+input[type=range]{flex:1;accent-color:var(--acc);height:44px;font-size:16px}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;font-size:15px;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:12px;min-height:44px;padding:0 12px;cursor:pointer}
+button:hover{background:rgba(255,255,255,.22)}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#14141c}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.presets button{min-width:44px;padding:0 10px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font:400 24px "Do Hyeon",sans-serif}
+.note{position:fixed;right:16px;top:16px;font-size:13px;opacity:.85;text-align:right;max-width:16em;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+@media(max-width:640px){header p{display:none}.note{display:none}.bar{padding:8px 10px}#tlabel{font-size:19px}button{font-size:14px;padding:0 9px}.btns{gap:5px}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<header><h1>인천신항 컨테이너 실데이터 트윈</h1><p>2026년 12월 18일 인천신항 두 터미널의 실제 선석 배정, 안벽크레인별 본선 작업 실적, 컨테이너 번호와 반출입 예정 시각(인천항만공사 공공데이터)으로 움직이는 디지털 트윈입니다.</p></header>
+<div class="note">끌어서 회전 · 휠로 확대</div>
+<div id="loading">디오라마를 펼치는 중…</div>
+<div class="bar" role="group" aria-label="디오라마 조작">
+  <div class="row"><span id="tlabel" aria-live="off">오전 10:00</span><input id="time" type="range" min="0" max="23.99" step="0.01" value="10" aria-label="시각"></div>
+  <div class="btns presets"><button data-t="6.2">새벽</button><button data-t="12">한낮</button><button data-t="17.5">노을</button><button data-t="22">밤</button></div>
+  <span class="btns spd" role="group" aria-label="시간 빠르기"><button data-sp="0.0166667">1분/초</button><button data-sp="0.1666667">10분/초</button><button data-sp="1">1시간/초</button></span>
+  <span class="btns"><label class="sel">보기 <select id="view" aria-label="보기">
+    <option value="all">인천신항 전체</option>
+    <option value="wide">송도 앞바다까지</option>
+    <option value="snct">선광신컨테이너터미널</option>
+    <option value="hjit">한진인천컨테이너터미널</option>
+    <option value="crane">안벽크레인 가까이</option>
+  </select></label><button id="labels" aria-pressed="true">이름표</button><button id="panelBtn" aria-pressed="true" aria-controls="panel">추적판</button></span>
+  <style>
+  .sel{display:flex;align-items:center;gap:8px;font-size:15px}
+  select{font:inherit;font-size:16px;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:12px;min-height:44px;padding:0 10px}
+  select option{color:#111}
+  .spd button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#14141c}
+  .pin{position:fixed;left:0;top:0;pointer-events:none;font-size:12px;white-space:nowrap;background:rgba(16,20,34,.74);color:#fff;padding:3px 8px;border-radius:8px;line-height:1.3;text-align:center}
+  .pin b{font:400 15px "Do Hyeon",sans-serif;display:block}
+  .pin::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:rgba(16,20,34,.74)}
+  .pin.ship{font-size:11.5px;background:rgba(12,52,86,.78)}.pin small{opacity:.8;font-size:10.5px}
+  .pin.trk{background:#ffd34d;color:#1b1b22;font-weight:700}
+  .pin.trk::after{border-top-color:#ffd34d}
+  .credit{position:fixed;right:12px;bottom:2px;font-size:11px;opacity:.8;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+  .credit a{color:inherit}
+  .note{display:none}
+  #panel{position:fixed;right:12px;top:12px;width:min(330px,calc(100% - 24px));max-height:calc(100% - 150px);overflow:auto;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:16px;padding:12px 14px;font-size:13.5px;line-height:1.45;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+  #panel[hidden]{display:none}
+  #panel h2{font:400 19px "Do Hyeon",sans-serif;margin:0 0 6px}
+  #panel h3{font:400 16px "Do Hyeon",sans-serif;margin:10px 0 4px}
+  .kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0}
+  .kpi div{background:rgba(255,255,255,.08);border-radius:10px;padding:5px 7px}
+  .kpi b{display:block;font:400 20px "Do Hyeon",sans-serif}
+  .kpi span{font-size:11.5px;opacity:.85}
+  .tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:6px;margin-left:4px;vertical-align:1px}
+  .tag.r{background:#5fd6a0;color:#0f2a1e}.tag.s{background:#ffb44d;color:#2b1a05}.tag.p{background:#8fc3ff;color:#0b1f38}
+  .bars{display:flex;align-items:flex-end;gap:1px;height:46px;margin:4px 0 2px}.bars i{flex:1;background:#8fc3ff;opacity:.55;min-height:1px}.bars i.now{background:#ffd34d;opacity:1}.bars i.o{background:#5fd6a0}
+  #trk{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}
+  #trk button{min-height:36px;font-size:12.5px;padding:0 8px;font-family:ui-monospace,Menlo,monospace}
+  #trk button[aria-pressed=true]{background:#ffd34d;border-color:#ffd34d;color:#1b1b22}
+  #tinfo .now{font-size:14.5px;margin:4px 0}
+  #tinfo ol{margin:4px 0 0;padding-left:18px}
+  #tinfo li{opacity:.55}
+  #tinfo li.done{opacity:1}
+  #tinfo li.cur{opacity:1;color:#ffd34d}
+  #follow{min-height:36px;font-size:13px;margin-top:6px}
+  details{margin-top:8px}
+  summary{cursor:pointer;font:400 15px "Do Hyeon",sans-serif;min-height:30px}
+  table{border-collapse:collapse;width:100%;font-size:12px}
+  td,th{padding:2px 4px;border-bottom:1px solid rgba(255,255,255,.12);text-align:left}
+  #panel a{color:#9fd8ff}
+  @media(max-width:640px){.credit{display:none}#panel{top:64px;max-height:calc(100% - 430px);min-height:120px;font-size:12.5px}}
+  </style>
+
+  <div class="btns"><button id="play" aria-pressed="false" title="스페이스">시간 흐름</button><button id="spin" aria-pressed="false" title="R">회전</button><button id="tilt" aria-pressed="true" title="T">미니어처 초점</button><button id="home" title="처음 시점">처음 시점</button></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+/* 디오라마 키트: three.js r128 위에 얹은 작은 도구 모음.
+   - 정적 부품은 색(정점색)별로 하나의 메시로 합쳐 그린다 (드로우콜 절약)
+   - 시간대(0~24시) 조명, 하늘색, 밤 불빛
+   - 직접 만든 2패스 틸트시프트 블러
+*/
+const K = (() => {
+  const T = THREE;
+  const K = { T, updaters: [], timeHooks: [], t: 10, night: 0 };
+  const $ = id => document.getElementById(id);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  K.clamp = clamp; K.lerp = lerp; K.smooth = smooth;
+
+  // 시드 고정 난수
+  let seed = 1234567;
+  K.seed = s => { seed = s >>> 0 || 1; };
+  K.rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
+  K.rr = (a, b) => a + (b - a) * K.rnd();
+  K.pick = arr => arr[Math.floor(K.rnd() * arr.length)];
+
+  // ---------- 합치기 버킷 ----------
+  const buckets = {};
+  const tmpC = new T.Color();
+  function bucket(name) {
+    return buckets[name] || (buckets[name] = { pos: [], nor: [], col: [] });
+  }
+  // geom: BufferGeometry (이미 위치 변환된 상태), color: hex, layer: 'solid' | 'glow' | ...
+  K.put = (geom, color, layer = 'solid', jitter = 0) => {
+    const g = geom.index ? geom.toNonIndexed() : geom;
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const b = bucket(layer);
+    const p = g.attributes.position.array, n = g.attributes.normal.array;
+    tmpC.set(color);
+    if (jitter) tmpC.offsetHSL(0, 0, (K.rnd() - .5) * jitter);
+    for (let i = 0; i < p.length; i += 3) {
+      b.pos.push(p[i], p[i + 1], p[i + 2]);
+      b.nor.push(n[i], n[i + 1], n[i + 2]);
+      b.col.push(tmpC.r, tmpC.g, tmpC.b);
+    }
+    g.dispose(); if (g !== geom) geom.dispose();
+  };
+  const M4 = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), S = new T.Vector3(), P = new T.Vector3();
+  // 기하 변환 후 버킷에 넣기
+  K.place = (geom, color, x = 0, y = 0, z = 0, ry = 0, layer = 'solid', o = {}) => {
+    E.set(o.rx || 0, ry, o.rz || 0); Q.setFromEuler(E);
+    S.set(o.sx || 1, o.sy || 1, o.sz || 1); P.set(x, y, z);
+    M4.compose(P, Q, S); geom.applyMatrix4(M4);
+    K.put(geom, color, layer, o.j || 0);
+  };
+  // 바닥이 y인 상자
+  K.box = (x, y, z, w, h, d, color, ry = 0, layer, o) => {
+    const g = new T.BoxGeometry(w, h, d); g.translate(0, h / 2, 0);
+    K.place(g, color, x, y, z, ry, layer, o);
+  };
+  K.cyl = (x, y, z, rt, rb, h, color, seg = 8, layer, o) => {
+    const g = new T.CylinderGeometry(rt, rb, h, seg); g.translate(0, h / 2, 0);
+    K.place(g, color, x, y, z, 0, layer, o);
+  };
+  K.ball = (x, y, z, r, color, detail = 0, layer, o) => {
+    const g = new T.IcosahedronGeometry(r, detail);
+    K.place(g, color, x, y, z, K.rnd() * 6, layer, o);
+  };
+  // 박공지붕: 너비 w(x), 깊이 d(z), 높이 h, 처마 e
+  K.gable = (x, y, z, w, d, h, color, ry = 0, e = .15, layer) => {
+    const s = new T.Shape();
+    s.moveTo(-w / 2 - e, 0); s.lineTo(w / 2 + e, 0); s.lineTo(0, h); s.lineTo(-w / 2 - e, 0);
+    const g = new T.ExtrudeGeometry(s, { depth: d + e * 2, bevelEnabled: false });
+    g.translate(0, 0, -(d + e * 2) / 2);
+    K.place(g, color, x, y, z, ry, layer);
+  };
+  // 한옥 지붕: 오목한 곡선 단면
+  K.hanokRoof = (x, y, z, w, d, h, color, ry = 0, e = .35, layer) => {
+    const hw = w / 2 + e, dd = d + e * 2;
+    let g;
+    // 거의 일직선인 점 때문에 NaN이 생기면 점 수를 바꿔 다시 만든다
+    for (let N = 10; N < 16; N++) {
+      const s = new T.Shape(), th = .09;
+      const f = u => h * Math.pow(1 - Math.abs(u) / hw, 1.6);
+      s.moveTo(-hw, 0);
+      for (let i = 1; i <= 2 * N; i++) { const u = -hw + hw * i / N; s.lineTo(u, f(u)); }
+      for (let i = 2 * N; i >= 0; i--) { const u = -hw + hw * i / N; s.lineTo(u, f(u) + th); }
+      g = new T.ExtrudeGeometry(s, { depth: dd, bevelEnabled: false, curveSegments: 1 });
+      if (!g.attributes.position.array.some(isNaN)) break;
+      g.dispose();
+    }
+    g.translate(0, 0, -dd / 2);
+    // 처마 끝을 살짝 들어 올림
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const px = p.getX(i), pz = p.getZ(i);
+      const lift = Math.pow(Math.abs(px) / hw, 4) * .12 + Math.pow(Math.abs(pz) / (dd / 2), 6) * .12;
+      p.setY(i, p.getY(i) + lift);
+    }
+    g.computeVertexNormals();
+    K.place(g, color, x, y, z, ry, layer);
+    K.box(x, y + h, z, .12, .12, dd * .92, color, ry, layer);
+  };
+  // 나무
+  K.tree = (x, y, z, s = 1, leaf = 0x5f9b4c, trunk = 0x7a5536, kind = 'round') => {
+    K.cyl(x, y, z, .05 * s, .08 * s, .6 * s, trunk, 6);
+    if (kind === 'pine') {
+      for (let i = 0; i < 3; i++) {
+        const g = new T.ConeGeometry((.5 - i * .12) * s, .6 * s, 7); g.translate(0, .3 * s, 0);
+        K.place(g, leaf, x, y + (.4 + i * .3) * s, z, K.rnd() * 6, 'solid', { j: .06 });
+      }
+    } else {
+      K.ball(x, y + .85 * s, z, .42 * s, leaf, 0, 'solid', { j: .08 });
+      K.ball(x + .2 * s, y + .7 * s, z + .12 * s, .3 * s, leaf, 0, 'solid', { j: .1 });
+      K.ball(x - .18 * s, y + .75 * s, z - .1 * s, .28 * s, leaf, 0, 'solid', { j: .1 });
+    }
+  };
+
+  // ---------- 장면 ----------
+  K.init = (opt) => {
+    K.opt = opt;
+    const host = $('stage');
+    const r = new T.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+    r.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
+    host.appendChild(r.domElement);
+    K.renderer = r;
+    const scene = new T.Scene(); K.scene = scene;
+    const cam = new T.PerspectiveCamera(opt.fov || 28, 1, .1, 400); K.camera = cam;
+    const cp = opt.cam || [16, 14, 16];
+    cam.position.set(cp[0], cp[1], cp[2]);
+    const ctl = new T.OrbitControls(cam, r.domElement); K.controls = ctl;
+    ctl.target.set(...(opt.target || [0, 1, 0]));
+    ctl.enableDamping = true; ctl.dampingFactor = .08;
+    ctl.minDistance = opt.minD || 8; ctl.maxDistance = opt.maxD || 60;
+    ctl.maxPolarAngle = opt.maxPolar || 1.45;
+    ctl.autoRotateSpeed = .5; ctl.enablePan = true;
+
+    K.hemi = new T.HemisphereLight(0xcfe8ff, 0x6b5a45, .55); scene.add(K.hemi);
+    K.sun = new T.DirectionalLight(0xffffff, 1); scene.add(K.sun); scene.add(K.sun.target);
+    K.sun.castShadow = true;
+    const ss = opt.shadow || 14;
+    Object.assign(K.sun.shadow.camera, { left: -ss, right: ss, top: ss, bottom: -ss, near: 1, far: 120 });
+    K.sun.shadow.mapSize.set(2048, 2048); K.sun.shadow.bias = -.0006; K.sun.shadow.normalBias = .02;
+    K.amb = new T.AmbientLight(0x404a70, .15); scene.add(K.amb);
+
+    K.mats = {
+      solid: new T.MeshLambertMaterial({ vertexColors: true }),
+      glow: new T.MeshBasicMaterial({ vertexColors: true }),
+      water: new T.MeshPhongMaterial({ vertexColors: true, transparent: true, opacity: .82, shininess: 80 }),
+    };
+    K.glowDay = new T.Color(opt.glowDay || 0x8a9aa8);
+    // 밤에만 켜지는 창문: glow 재질의 색을 낮색↔불빛 사이로 섞는다
+    K.mats.glow.onBeforeCompile = sh => {
+      sh.uniforms.uNight = K.uNight;
+      sh.uniforms.uDay = { value: K.glowDay };
+      sh.fragmentShader = 'uniform float uNight; uniform vec3 uDay;\n' + sh.fragmentShader.replace(
+        '#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(uDay, diffuseColor.rgb, uNight);');
+    };
+    K.uNight = { value: 0 };
+
+    // 틸트시프트
+    const isGL2 = r.capabilities.isWebGL2;
+    const RT = isGL2 && T.WebGLMultisampleRenderTarget ? T.WebGLMultisampleRenderTarget : T.WebGLRenderTarget;
+    K.rtA = new RT(4, 4); if (isGL2 && K.rtA.samples !== undefined) K.rtA.samples = 4;
+    K.rtA.stencilBuffer = true; // 깊이 24비트 (기본 16비트는 겹친 면이 깜빡인다: Z파이팅)
+    K.rtB = new T.WebGLRenderTarget(4, 4);
+    const quadGeo = new T.BufferGeometry();
+    quadGeo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+    const blurMat = (dir) => new T.ShaderMaterial({
+      uniforms: { tex: { value: null }, res: { value: new T.Vector2(1, 1) }, focus: { value: .5 }, band: { value: .16 }, amt: { value: 1 }, sat: { value: dir ? 1.12 : 1 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy*.5+.5; gl_Position = vec4(position.xy,0.,1.); }',
+      fragmentShader: `uniform sampler2D tex; uniform vec2 res; uniform float focus, band, amt, sat; varying vec2 vUv;
+        void main(){
+          float d = smoothstep(band, band+.32, abs(vUv.y-focus)) * amt;
+          vec2 st = ${dir ? 'vec2(0.,1.)' : 'vec2(1.,0.)'} / res * d * 3.2;
+          vec4 c = texture2D(tex,vUv)*.227;
+          c += (texture2D(tex,vUv+st*1.38)+texture2D(tex,vUv-st*1.38))*.316;
+          c += (texture2D(tex,vUv+st*3.23)+texture2D(tex,vUv-st*3.23))*.07;
+          float l = dot(c.rgb, vec3(.299,.587,.114));
+          c.rgb = mix(vec3(l), c.rgb, sat);
+          gl_FragColor = vec4(c.rgb,1.);
+        }`,
+      depthTest: false, depthWrite: false,
+    });
+    K.blurH = blurMat(0); K.blurV = blurMat(1);
+    K.quad = new T.Mesh(quadGeo, K.blurH); K.quad.frustumCulled = false;
+    K.quadScene = new T.Scene(); K.quadScene.add(K.quad);
+    K.quadCam = new T.Camera();
+    K.tilt = opt.tilt !== false;
+
+    const resize = () => {
+      const w = host.clientWidth, h = host.clientHeight;
+      r.setSize(w, h, false);
+      cam.aspect = w / h; cam.updateProjectionMatrix();
+      const pr = r.getPixelRatio();
+      K.rtA.setSize(w * pr, h * pr); K.rtB.setSize(w * pr, h * pr);
+      K.blurH.uniforms.res.value.set(w, h);
+      K.blurV.uniforms.res.value.set(w, h);
+      // 좁은 화면에서는 조금 멀리서 본다
+      cam.fov = (opt.fov || 28) * Math.max(1, Math.min(2, 1.05 / (w / h)));
+      // 아래 조작판에 가리지 않도록 화면 중심을 위로 올린다
+      const bar = document.querySelector('.bar');
+      const off = bar ? Math.min(bar.offsetHeight * .5, h * .22) : 0;
+      cam.aspect = w / (h + off);
+      cam.setViewOffset(w, h + off, 0, off, w, h);
+      cam.updateProjectionMatrix();
+    };
+    K.resize = resize;
+    const ro = new ResizeObserver(resize); ro.observe(host);
+    const bar = document.querySelector('.bar'); if (bar) ro.observe(bar);
+    resize();
+
+    K.clock = new T.Clock();
+    K.playing = false; K.speed = 1.2; // 시간/초
+    buildUI();
+  };
+
+  // 정적 버킷을 메시로 만든다
+  K.bake = () => {
+    for (const name in buckets) {
+      const b = buckets[name];
+      if (!b.pos.length) continue;
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(b.pos, 3));
+      g.setAttribute('normal', new T.Float32BufferAttribute(b.nor, 3));
+      g.setAttribute('color', new T.Float32BufferAttribute(b.col, 3));
+      g.computeBoundingSphere();
+      const m = new T.Mesh(g, K.mats[name] || K.mats.solid);
+      m.castShadow = name !== 'glow'; m.receiveShadow = name !== 'glow';
+      K.scene.add(m);
+      (K.meshes || (K.meshes = {}))[name] = m;
+      delete buckets[name];
+    }
+  };
+
+  // 흙 단면이 보이는 받침
+  K.slab = (w, d, layers, top = 0x8fbf6a) => {
+    let y = 0;
+    const H = layers.reduce((s, l) => s + l[0], 0);
+    y = -H;
+    for (const [h, c] of layers) {
+      K.box(0, y, 0, w, h, d, c); y += h;
+    }
+    // 받침 나무 테두리
+    K.box(0, -H - .35, 0, w + .5, .35, d + .5, 0x3b2b22);
+    K.box(0, -H - .12 - .35, 0, w + .7, .12, d + .7, 0x2c201a);
+    return -H;
+  };
+
+
+  // ---------- 높이장 지형 + 단면 ----------
+  // o: {W, D, nx, nz, f(x,z)->y, color(x,z,y,slope)->hex, baseY, strata:[hex...]}
+  K.terrain = (o) => {
+    const { W, D, nx, nz, f } = o;
+    const pos = [], col = [], c = new T.Color();
+    const dx = W / (nx - 1), dz = D / (nz - 1);
+    const Y = [];
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) Y.push(f(-W / 2 + i * dx, -D / 2 + j * dz));
+    const at = (i, j) => Y[K.clamp(j, 0, nz - 1) * nx + K.clamp(i, 0, nx - 1)];
+    const g = new T.BufferGeometry();
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const x = -W / 2 + i * dx, z = -D / 2 + j * dz, y = at(i, j);
+      const sl = Math.hypot(at(i + 1, j) - at(i - 1, j), at(i, j + 1) - at(i, j - 1)) / (2 * dx);
+      pos.push(x, y, z); c.set(o.color(x, z, y, sl)); c.offsetHSL(0, 0, (K.rnd() - .5) * .04); col.push(c.r, c.g, c.b);
+    }
+    const idx = [];
+    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; idx.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1); }
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    const m = new T.Mesh(g, K.mats.solid); m.castShadow = m.receiveShadow = true; K.scene.add(m);
+    const SL = [];
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) SL.push(Math.hypot(at(i + 1, j) - at(i - 1, j), at(i, j + 1) - at(i, j - 1)) / (2 * dx));
+    const recolor = fn => {
+      const ca = g.attributes.color;
+      for (let k = 0; k < ca.count; k++) { c.set(fn(pos[k * 3], pos[k * 3 + 2], pos[k * 3 + 1], SL[k], k)); ca.setXYZ(k, c.r, c.g, c.b); }
+      ca.needsUpdate = true;
+    };
+    // 옆 단면
+    const baseY = o.baseY, strata = o.strata || [0x5a4632, 0x8a6a4a, 0x77583f, 0x9a7a58, 0x6e5038, 0x5e4a3c];
+    const sp = [], sc = [];
+    const edge = pts => {
+      for (let q = 0; q < pts.length - 1; q++) {
+        const [x0, y0, z0] = pts[q], [x1, y1, z1] = pts[q + 1];
+        const bands = strata.length;
+        for (let b = 0; b < bands; b++) {
+          const t0 = b / bands, t1 = (b + 1) / bands;
+          const a0 = y0 + (baseY - y0) * t0, b0 = y0 + (baseY - y0) * t1, a1 = y1 + (baseY - y1) * t0, b1 = y1 + (baseY - y1) * t1;
+          sp.push(x0, a0, z0, x0, b0, z0, x1, a1, z1, x1, a1, z1, x0, b0, z0, x1, b1, z1);
+          c.set(strata[b]); for (let v = 0; v < 6; v++) sc.push(c.r, c.g, c.b);
+        }
+      }
+    };
+    const P = (i, j) => [-W / 2 + i * dx, at(i, j), -D / 2 + j * dz];
+    const e1 = [], e2 = [], e3 = [], e4 = [];
+    for (let i = 0; i < nx; i++) { e1.push(P(i, 0)); e3.push(P(nx - 1 - i, nz - 1)); }
+    for (let j = 0; j < nz; j++) { e2.push(P(nx - 1, j)); e4.push(P(0, nz - 1 - j)); }
+    [e1, e2, e3, e4].forEach(edge);
+    const sg = new T.BufferGeometry();
+    sg.setAttribute('position', new T.Float32BufferAttribute(sp, 3));
+    sg.setAttribute('color', new T.Float32BufferAttribute(sc, 3));
+    sg.computeVertexNormals();
+    const sm = new T.Mesh(sg, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })); sm.receiveShadow = true; K.scene.add(sm);
+    K.box(0, baseY - .35, 0, W + .5, .35, D + .5, 0x3b2b22);
+    K.box(0, baseY - .47, 0, W + .7, .12, D + .7, 0x2c201a);
+    return { height: f, mesh: m, recolor };
+  };
+
+  // ---------- 출렁이는 물 ----------
+  // 물결 높이: K.wave(x,z,t) 와 셰이더가 같은 식을 쓴다
+  K.waveAmp = .06;
+  K.wave = (x, z, t) => K.waveAmp * (Math.sin(x * 1.3 + t * 1.6) * .6 + Math.sin(z * 1.7 - t * 1.2 + x * .4) * .4);
+  K.water = (o) => { // {W, D, y, baseY, color, deep, x, z}
+    const uT = { value: 0 }, uA = { value: K.waveAmp };
+    K.updaters.push((dt, t) => uT.value = t);
+    const mat = new T.MeshPhongMaterial({ color: o.color || 0x2b8fc0, transparent: true, opacity: o.opacity || .72, shininess: 120, specular: 0x88aacc, depthWrite: false, side: T.DoubleSide });
+    const dayC = new T.Color(o.color || 0x2b8fc0), nightC = new T.Color(0x0b2240);
+    K.timeHooks.push(n => mat.color.copy(dayC).lerp(nightC, n));
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uT = uT; sh.uniforms.uA = uA;
+      sh.vertexShader = 'uniform float uT, uA;\n' + sh.vertexShader
+        .replace('#include <beginnormal_vertex>', `vec3 wp0 = (modelMatrix * vec4(position,1.)).xyz;
+          float top = step(.5, normal.y);
+          float dX = uA*(cos(wp0.x*1.3+uT*1.6)*1.3*.6 + cos(wp0.z*1.7-uT*1.2+wp0.x*.4)*.4*.4);
+          float dZ = uA*(cos(wp0.z*1.7-uT*1.2+wp0.x*.4)*1.7*.4);
+          vec3 objectNormal = mix(normal, normalize(vec3(-dX, 1., -dZ)), top);`)
+        .replace('#include <begin_vertex>', `vec3 transformed = position;
+          float topv = step(-.001, position.y);
+          transformed.y += topv * uA*(sin(wp0.x*1.3+uT*1.6)*.6 + sin(wp0.z*1.7-uT*1.2+wp0.x*.4)*.4);`);
+    };
+    const h = o.y - o.baseY;
+    const g = new T.BoxGeometry(o.W, h, o.D, Math.round(o.W * 4), 1, Math.round(o.D * 4));
+    g.translate(0, -h / 2, 0); // 윗면이 y=0
+    const m = new T.Mesh(g, mat); m.position.set(o.x || 0, o.y, o.z || 0); m.renderOrder = 3;
+    K.scene.add(m);
+    return m;
+  };
+
+  // ---------- 시간 ----------
+  const skyKeys = [
+    [0, 0x0b1430, 0x0d1736], [4.5, 0x111c3e, 0x1a2448], [5.6, 0x40406e, 0xe39b78], [6.6, 0xf0b38a, 0xf6d3a8],
+    [8, 0x9fcfee, 0xdcefff], [16, 0x8ec6ea, 0xd6ecff], [17.6, 0xf2a06c, 0xf5c79a], [18.6, 0x8c5a85, 0xe0866a],
+    [19.5, 0x232a55, 0x3a3a68], [21, 0x0e1736, 0x141e40], [24, 0x0b1430, 0x0d1736],
+  ];
+  const cA = new T.Color(), cB = new T.Color();
+  function skyAt(t, idx) {
+    for (let i = 0; i < skyKeys.length - 1; i++) {
+      const a = skyKeys[i], b = skyKeys[i + 1];
+      if (t >= a[0] && t <= b[0]) {
+        const f = (t - a[0]) / (b[0] - a[0]);
+        return cA.set(a[idx]).lerp(cB.set(b[idx]), f).clone();
+      }
+    }
+    return new T.Color(skyKeys[0][idx]);
+  }
+  K.setTime = (t) => {
+    t = ((t % 24) + 24) % 24; K.t = t;
+    const ang = (t - 6) / 12 * Math.PI; // 6시 동쪽, 12시 정점
+    const el = Math.sin(ang);
+    const az = ang + (K.opt.sunAz || .6);
+    const R = 40;
+    const day = smooth(-.08, .25, el);
+    K.night = 1 - smooth(-.12, .12, el);
+    K.uNight.value = K.night;
+    if (el > -.05) {
+      K.sun.position.set(Math.cos(az) * R, Math.max(el, .05) * R, Math.sin(az) * R * .6 + 12);
+      const warm = 1 - smooth(.05, .5, el);
+      K.sun.color.setRGB(1, lerp(1, .72, warm), lerp(.96, .5, warm));
+      K.sun.intensity = lerp(0, .95, day);
+    } else { // 달빛
+      const ma = ang + Math.PI, mel = Math.sin(ma);
+      K.sun.position.set(Math.cos(ma + .6) * R, Math.max(mel, .2) * R, 14);
+      K.sun.color.set(0x9fb4ff); K.sun.intensity = .22;
+    }
+    K.hemi.intensity = lerp(.24, .8, day);
+    K.hemi.color.copy(skyAt(t, 2)).lerp(cB.set(0xffffff), .3);
+    K.hemi.groundColor.set(0x6b5a45).lerp(cB.set(0x1a1830), K.night);
+    K.amb.intensity = lerp(.32, .12, day);
+    const top = skyAt(t, 1), bot = skyAt(t, 2);
+    K.scene.background = top.clone().lerp(bot, .35);
+    document.documentElement.style.setProperty('--sky1', '#' + top.getHexString());
+    document.documentElement.style.setProperty('--sky2', '#' + bot.getHexString());
+    for (const f of K.timeHooks) f(K.night, t);
+    const lab = $('tlabel');
+    if (lab) {
+      const h = Math.floor(t), m = Math.floor((t - h) * 60);
+      const ap = h < 12 ? '오전' : '오후'; const hh = h % 12 === 0 ? 12 : h % 12;
+      lab.textContent = `${ap} ${hh}:${String(m).padStart(2, '0')}`;
+    }
+    const sl = $('time'); if (sl && document.activeElement !== sl) sl.value = t;
+  };
+
+  // ---------- 그리기 ----------
+  K.render = () => {
+    const r = K.renderer;
+    if (!K.tilt) { r.setRenderTarget(null); r.render(K.scene, K.camera); return; }
+    r.setRenderTarget(K.rtA); r.render(K.scene, K.camera);
+    K.blurH.uniforms.tex.value = K.rtA.texture; K.quad.material = K.blurH;
+    r.setRenderTarget(K.rtB); r.render(K.quadScene, K.quadCam);
+    K.blurV.uniforms.tex.value = K.rtB.texture; K.quad.material = K.blurV;
+    r.setRenderTarget(null); r.render(K.quadScene, K.quadCam);
+  };
+  K.step = (dt) => {
+    if (K.playing) K.setTime(K.t + dt * K.speed);
+    K.elapsed = (K.elapsed || 0) + dt;
+    for (const f of K.updaters) f(dt, K.elapsed);
+    K.controls.update();
+  };
+  K.start = () => {
+    K.bake();
+    K.setTime(K.t);
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) K.controls.autoRotate = false;
+    const loop = () => {
+      if (K.stopped) return;
+      requestAnimationFrame(loop);
+      const dt = Math.min(K.clock.getDelta(), .05);
+      K.step(dt);
+      K.render();
+    };
+    loop();
+    const ld = $('loading'); if (ld) ld.remove();
+  };
+
+  // ---------- UI ----------
+  function buildUI() {
+    const sl = $('time');
+    sl.addEventListener('input', () => { K.setTime(+sl.value); save(); });
+    const tog = (id, get, set) => {
+      const b = $(id); if (!b) return;
+      const sync = () => b.setAttribute('aria-pressed', get() ? 'true' : 'false');
+      b.addEventListener('click', () => { set(!get()); sync(); save(); }); sync();
+      K['sync_' + id] = sync;
+    };
+    tog('play', () => K.playing, v => K.playing = v);
+    tog('spin', () => K.controls.autoRotate, v => K.controls.autoRotate = v);
+    tog('tilt', () => K.tilt, v => K.tilt = v);
+    document.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => { K.setTime(+b.dataset.t); save(); }));
+    const reset = $('home');
+    if (reset) reset.addEventListener('click', () => {
+      const cp = K.opt.cam || [16, 14, 16];
+      K.camera.position.set(...cp); K.controls.target.set(...(K.opt.target || [0, 1, 0]));
+    });
+    addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT' && e.key !== ' ') return;
+      if (e.key === ' ') { e.preventDefault(); $('play').click(); }
+      if (e.key === 'r' || e.key === 'R') $('spin').click();
+      if (e.key === 't' || e.key === 'T') $('tilt').click();
+      if (e.key === '[') K.setTime(K.t - .5);
+      if (e.key === ']') K.setTime(K.t + .5);
+    });
+  }
+  function save() {
+    K.state = { t: K.t, playing: K.playing, spin: K.controls.autoRotate, tilt: K.tilt };
+  }
+  K.boot = (build) => {
+    const go = (d) => {
+      d = d || {};
+      build();
+      if (typeof d.t === 'number') K.t = d.t;
+      if (typeof d.playing === 'boolean') K.playing = d.playing;
+      if (typeof d.tilt === 'boolean') K.tilt = d.tilt;
+      K.controls.autoRotate = typeof d.spin === 'boolean' ? d.spin : !!K.opt.spin;
+      ['play', 'spin', 'tilt'].forEach(id => K['sync_' + id] && K['sync_' + id]());
+      save();
+      window.claude?.hot?.snapshot?.(() => ({ ...K.state, t: K.t, ...(K.extra ? K.extra() : {}) }));
+      K.start();
+    };
+    window.claude?.hot?.ready ? window.claude.hot.ready(go) : go(window.claude?.hot?.data ?? {});
+  };
+  return K;
+})();
+
+</script>
+<script>
+{
+const DATA = {"scale_m":100,"bbox":[126.598,37.322,126.664,37.364],"origin":[126.631,37.343],"land":[[[[10.719,23.377],[20.978,19.787],[21.047,19.45],[20.792,18.525],[20.902,18.502],[21.259,19.325],[21.552,19.582],[29.205,16.886],[29.205,17.817],[27.972,18.252],[27.469,18.497],[26.837,18.645],[21.702,20.458],[19.587,21.151],[18.673,21.536],[16.401,22.362],[13.428,23.377]]],[[[29.071,-8.227],[28.752,-8.104],[28.517,-8.193],[28.135,-8.551],[28.054,-8.725],[27.228,-9.404],[26.994,-9.116],[26.037,-9.459],[24.458,-10.711],[24.256,-11.278],[24.435,-11.538],[21.005,-14.172],[20.915,-14.107],[18.719,-11.246],[18.709,-11.164],[19.84,-10.292],[21.016,-9.495],[22.806,-8.127],[22.939,-7.952],[24.488,-6.721],[24.917,-6.553],[25.273,-6.259],[25.34,-6.03],[26.298,-5.271],[26.567,-5.115],[27.313,-4.454],[28.112,-3.851],[28.337,-3.424],[28.299,-3.316],[20.831,-0.187],[19.358,-0.803],[19.332,1.298],[8.658,1.258],[-7.345,1.316],[-7.36,-0.106],[-14.354,-0.099],[-14.377,-4.794],[-14.46,-4.876],[-17.386,-4.86],[-17.46,-4.708],[-17.533,-4.698],[-17.9,-4.733],[-17.919,-4.827],[-17.98,-4.837],[-18.271,-4.828],[-18.462,-4.749],[-25.066,-4.747],[-25.193,-4.664],[-25.22,-4.449],[-26.406,-4.44],[-26.419,-4.648],[-26.558,-4.742],[-29.205,-4.74],[-29.205,-13.178],[-15.558,-13.334],[-15.409,-23.377],[3.097,-23.377],[5.653,-21.487],[14.382,-14.717],[15.785,-13.35],[18.402,-11.342],[19.658,-12.898],[20.795,-14.408],[15.219,-18.741],[15.197,-18.83],[15.244,-18.964],[15.074,-19.04],[14.87,-18.943],[9.079,-23.377],[29.205,-23.377],[29.205,-15.928],[29.154,-15.862],[29.191,-15.833],[29.146,-15.782],[28.887,-15.728],[28.767,-15.606],[28.699,-15.395],[28.732,-15.226],[25.419,-10.965],[25.811,-10.685],[29.027,-14.919],[28.997,-14.945],[29.031,-14.991],[29.205,-15.011],[29.205,-8.119]],[[-13.533,-6.308],[-13.657,-6.317],[-13.666,-6.247],[-13.569,-6.046],[-13.446,-5.93],[-13.336,-5.89],[-13.132,-5.923],[-12.893,-5.821],[-12.798,-5.726],[-12.665,-5.735],[-12.696,-5.833],[-12.916,-6.077],[-13.179,-6.077],[-13.282,-6.189],[-13.301,-6.421],[-13.154,-6.497],[-13.163,-6.635],[-13.391,-6.592],[-13.315,-6.222],[-13.367,-6.156],[-13.486,-6.179]],[[-9.719,-8.629],[-9.88,-8.492],[-9.906,-8.178],[-9.851,-8.111],[-9.601,-8.153],[-9.632,-8.286],[-9.538,-8.368],[-9.538,-8.853],[-9.595,-8.929],[-9.543,-9.023],[-9.548,-9.384],[-9.586,-9.403],[-9.728,-9.199],[-9.709,-9.128],[-9.776,-8.919],[-9.714,-8.786]],[[18.157,-17.303],[18.513,-17.76],[13.338,-21.788],[12.986,-21.336],[15.173,-19.634],[15.285,-19.778],[15.819,-19.363],[15.702,-19.213]]]],"wood":[[[[-14.358,-0.237],[-14.324,-4.944],[-14.28,-0.239]]],[[[-10.19,-6.955],[-10.029,-7.168],[-9.747,-7.239],[-9.429,-6.938],[-9.427,-5.957],[-9.608,-5.73],[-9.954,-5.702],[-10.154,-5.895]]],[[[-11.817,-8.283],[-11.842,-5.235],[-14.007,-5.259],[-13.973,-8.307]],[[-13.336,-5.89],[-13.132,-5.923],[-12.665,-5.735],[-12.916,-6.077],[-13.258,-6.146],[-13.301,-6.421],[-13.144,-6.573],[-13.225,-6.654],[-13.391,-6.592],[-13.315,-6.222],[-13.367,-6.156],[-13.486,-6.179],[-13.533,-6.308],[-13.664,-6.281],[-13.569,-6.046]]],[[[-12.619,-9.516],[-11.868,-9.525],[-11.849,-8.41],[-12.619,-8.41]]],[[[-12.671,-9.535],[-12.676,-8.419],[-13.426,-8.405],[-13.43,-9.535]]],[[[-11.992,-10.65],[-12.03,-10.522],[-11.887,-9.943],[-12.191,-9.692],[-12.628,-9.677],[-12.908,-9.82],[-13.103,-10.043],[-13.198,-10.323],[-13.174,-10.527],[-12.343,-11.025],[-12.125,-10.978]]],[[[1.161,-10.153],[1.143,-11.135],[1.33,-11.298],[2.734,-11.304],[2.885,-11.135],[2.849,-10.177],[2.728,-10.039],[1.312,-10.039]]],[[[-12.334,-12.592],[-12.011,-12.43],[-11.916,-11.362],[-12.296,-11.097],[-12.652,-11.087],[-12.903,-11.201],[-13.146,-11.486],[-13.217,-11.942]]],[[[18.674,-17.659],[20.094,-16.562],[21.381,-15.569],[20.811,-14.831],[18.104,-16.922]]],[[[19.851,-18.812],[20.182,-18.553],[19.644,-17.866],[19.313,-18.125]]],[[[16.207,-20.285],[17.849,-22.468],[18.578,-21.919],[16.936,-19.736]]],[[[16.967,-23.108],[17.677,-22.571],[16.055,-20.43],[15.346,-20.967]]],[[[13.515,-23.285],[13.675,-23.165],[13.44,-22.85],[13.28,-22.969]]],[[[26.094,-11.058],[26.542,-11.648],[29.205,-9.579],[28.731,-8.972]]],[[[21.861,-15.272],[26.167,-11.938],[25.719,-11.355],[21.573,-14.635]]],[[[21.217,-17.289],[21.203,-17.199],[21.345,-17.023],[21.089,-17.232]]],[[[21.825,-17.318],[22.332,-17.105],[22.658,-17.512],[22.727,-17.456],[22.332,-16.923]]],[[[22.279,-17.233],[22.225,-17.222],[22.104,-17.307],[22.158,-17.378]]],[[[22.08,-17.331],[21.918,-17.457],[21.909,-17.611],[22.144,-17.414]]],[[[21.175,-18.138],[21.121,-18.076],[21.009,-18.164],[21.019,-18.266]]],[[[22.755,-20.963],[20.676,-18.258],[19.907,-18.856],[21.996,-21.552]]],[[[29.177,-22.135],[28.703,-21.529],[27.483,-22.481],[28.183,-23.377],[28.835,-23.377],[28.362,-22.772]]]],"bld":[{"p":[[-26.156,-5.313],[-26.3,-5.311],[-26.298,-5.226],[-26.149,-5.229],[-26.15,-5.251],[-25.987,-5.255],[-25.99,-5.442],[-26.158,-5.439]],"h":6,"c":"industrial"},{"p":[[-26.01,-5.193],[-26.161,-5.192],[-26.16,-5.072],[-26.007,-5.072]],"h":6,"c":"industrial"},{"p":[[-24.928,-5.259],[-25.134,-5.259],[-25.133,-5.078],[-24.79,-5.08],[-24.791,-5.182],[-24.927,-5.181]],"h":6,"c":"industrial"},{"p":[[-23.839,-5.178],[-24.256,-5.178],[-24.256,-5.057],[-23.839,-5.056]],"h":6,"c":"industrial"},{"p":[[-23.056,-5.236],[-23.57,-5.236],[-23.568,-5.054],[-23.05,-5.057]],"h":10,"c":"industrial"},{"p":[[-22.479,-5.138],[-22.586,-5.136],[-22.585,-5.063],[-22.477,-5.065]],"h":6,"c":"industrial"},{"p":[[-22.185,-5.312],[-22.552,-5.31],[-22.551,-5.181],[-22.184,-5.183]],"h":6,"c":"industrial"},{"p":[[-22.627,-5.306],[-22.708,-5.304],[-22.703,-5.138],[-22.622,-5.14]],"h":6,"c":"industrial"},{"p":[[-13.789,-5.343],[-13.937,-5.344],[-13.938,-5.221],[-13.79,-5.22]],"h":6,"c":""},{"p":[[-19.558,-5.561],[-19.536,-5.906],[-19.691,-5.916],[-19.712,-5.57]],"h":6,"c":""},{"p":[[-18.975,-5.791],[-18.963,-5.488],[-18.761,-5.496],[-18.773,-5.799]],"h":6,"c":""},{"p":[[-16.375,-6.582],[-16.662,-6.584],[-16.662,-6.466],[-16.376,-6.464]],"h":6,"c":""},{"p":[[-16.89,-6.485],[-16.81,-6.461],[-16.785,-6.54],[-16.865,-6.565]],"h":6,"c":""},{"p":[[-15.386,-6.278],[-15.555,-6.274],[-15.548,-5.996],[-15.379,-6.0]],"h":6,"c":""},{"p":[[-14.769,-5.488],[-14.651,-5.487],[-14.646,-6.009],[-14.765,-6.01]],"h":6,"c":""},{"p":[[-14.29,-5.478],[-14.239,-5.477],[-14.239,-5.595],[-14.188,-5.595],[-14.187,-5.772],[-14.237,-5.772],[-14.236,-5.941],[-14.439,-5.942],[-14.442,-5.428],[-14.29,-5.427]],"h":10,"c":""},{"p":[[-14.115,-5.259],[-13.997,-5.261],[-14.003,-5.986],[-14.121,-5.985]],"h":10,"c":""},{"p":[[-14.007,-6.043],[-14.01,-6.161],[-14.128,-6.158],[-14.125,-6.04]],"h":6,"c":""},{"p":[[-14.621,-6.133],[-14.616,-6.015],[-14.153,-6.032],[-14.157,-6.15]],"h":6,"c":""},{"p":[[-14.037,-6.342],[-14.552,-6.335],[-14.551,-6.293],[-14.728,-6.291],[-14.727,-6.207],[-14.036,-6.215]],"h":10,"c":""},{"p":[[-14.499,-6.806],[-14.499,-6.705],[-14.17,-6.705],[-14.17,-6.401],[-14.027,-6.401],[-14.027,-6.806]],"h":10,"c":""},{"p":[[-14.673,-7.553],[-14.78,-7.553],[-14.78,-7.47],[-14.673,-7.469]],"h":6,"c":""},{"p":[[-14.577,-7.885],[-14.573,-7.464],[-13.966,-7.469],[-13.97,-7.891]],"h":10,"c":""},{"p":[[-14.437,-8.228],[-14.387,-8.229],[-14.394,-8.482],[-14.444,-8.481]],"h":6,"c":""},{"p":[[-13.991,-8.91],[-14.488,-8.89],[-14.473,-8.519],[-13.976,-8.539]],"h":10,"c":""},{"p":[[-10.867,-9.628],[-11.203,-9.631],[-11.205,-9.518],[-11.322,-9.519],[-11.326,-9.162],[-11.079,-9.16],[-11.08,-8.988],[-11.295,-8.99],[-11.297,-8.815],[-10.876,-8.811]],"h":24,"c":""},{"p":[[-16.977,-9.969],[-16.974,-9.885],[-16.873,-9.888],[-16.876,-9.972]],"h":6,"c":""},{"p":[[-15.94,-9.548],[-15.945,-9.334],[-15.778,-9.33],[-15.773,-9.545]],"h":6,"c":""},{"p":[[-15.366,-9.374],[-15.333,-9.38],[-15.346,-9.447],[-15.594,-9.398],[-15.566,-9.257],[-15.351,-9.3]],"h":6,"c":""},{"p":[[-19.823,-8.543],[-19.834,-8.431],[-19.783,-8.304],[-19.683,-8.221],[-19.617,-8.199],[-19.469,-8.21],[-19.396,-8.249],[-19.341,-8.303],[-19.278,-8.261],[-19.2,-8.435],[-19.288,-8.451],[-19.299,-8.546],[-19.325,-8.607],[-19.384,-8.677],[-19.341,-8.708],[-19.503,-8.785],[-19.504,-8.736],[-19.614,-8.737],[-19.701,-8.704],[-19.791,-8.615],[-20.106,-8.713],[-20.115,-8.785],[-20.167,-8.836],[-20.239,-8.842],[-20.272,-8.826],[-20.312,-8.777],[-20.311,-8.698],[-20.257,-8.64],[-20.178,-8.635],[-20.121,-8.679]],"h":10,"c":""},{"p":[[-22.83,-9.009],[-23.195,-9.009],[-23.181,-8.469],[-22.817,-8.469]],"h":10,"c":"industrial"},{"p":[[-22.796,-8.207],[-23.265,-8.202],[-23.262,-7.923],[-22.793,-7.928]],"h":10,"c":"industrial"},{"p":[[-22.271,-8.244],[-22.48,-8.243],[-22.479,-7.978],[-22.197,-7.98],[-22.198,-8.227],[-22.271,-8.226]],"h":6,"c":"industrial"},{"p":[[-21.633,-8.332],[-22.047,-8.328],[-22.043,-7.977],[-21.48,-7.982],[-21.486,-8.579],[-21.636,-8.577]],"h":10,"c":"industrial"},{"p":[[-22.187,-8.473],[-22.424,-8.47],[-22.422,-8.305],[-22.185,-8.308]],"h":6,"c":"industrial"},{"p":[[-22.169,-8.945],[-22.48,-8.944],[-22.478,-8.637],[-22.168,-8.639]],"h":10,"c":"industrial"},{"p":[[-21.487,-8.951],[-22.157,-8.947],[-22.155,-8.637],[-21.485,-8.64]],"h":10,"c":"industrial"},{"p":[[-20.742,-8.778],[-20.741,-8.938],[-21.104,-8.94],[-21.105,-8.771],[-20.894,-8.77],[-20.894,-8.745],[-21.055,-8.746],[-21.057,-8.425],[-20.82,-8.424],[-20.819,-8.601],[-20.735,-8.601],[-20.734,-8.744],[-20.852,-8.745],[-20.852,-8.778]],"h":10,"c":""},{"p":[[-22.018,-7.54],[-22.581,-7.536],[-22.579,-7.116],[-22.015,-7.12]],"h":10,"c":"industrial"},{"p":[[-21.145,-6.679],[-20.859,-6.686],[-20.867,-7.04],[-21.154,-7.033]],"h":10,"c":""},{"p":[[-20.308,-6.961],[-20.449,-6.937],[-20.429,-6.82],[-20.363,-6.832],[-20.372,-6.882],[-20.297,-6.894]],"h":6,"c":""},{"p":[[-22.388,-6.873],[-22.555,-6.872],[-22.553,-6.609],[-22.386,-6.61]],"h":6,"c":"industrial"},{"p":[[-22.787,-6.303],[-22.929,-6.301],[-22.928,-6.162],[-22.785,-6.164]],"h":6,"c":"industrial"},{"p":[[-23.841,-6.242],[-24.242,-6.243],[-24.242,-6.066],[-24.146,-6.066],[-24.146,-6.025],[-23.837,-6.026]],"h":10,"c":"industrial"},{"p":[[-24.697,-6.235],[-25.138,-6.235],[-25.138,-6.052],[-25.02,-6.052],[-25.02,-6.094],[-24.697,-6.094]],"h":6,"c":"industrial"},{"p":[[-22.76,-6.987],[-23.028,-6.988],[-23.029,-6.579],[-22.762,-6.578]],"h":10,"c":"industrial"},{"p":[[-22.776,-7.394],[-23.666,-7.394],[-23.666,-7.173],[-22.776,-7.173]],"h":10,"c":"industrial"},{"p":[[-22.796,-7.682],[-23.121,-7.682],[-23.121,-7.469],[-22.796,-7.469]],"h":6,"c":"industrial"},{"p":[[-26.589,-7.657],[-26.698,-7.657],[-26.698,-7.476],[-26.196,-7.476],[-26.196,-7.551],[-26.159,-7.551],[-26.159,-7.613],[-26.589,-7.613]],"h":6,"c":"industrial"},{"p":[[-27.956,-7.426],[-28.042,-7.382],[-28.126,-7.298],[-28.178,-7.191],[-28.191,-7.072],[-28.164,-6.956],[-28.099,-6.856],[-28.004,-6.783],[-27.891,-6.746],[-27.772,-6.749],[-27.66,-6.792],[-27.57,-6.869],[-27.51,-6.973],[-27.488,-7.09],[-27.5,-7.185],[-27.538,-7.274],[-27.598,-7.349],[-27.676,-7.405],[-27.766,-7.438],[-27.862,-7.445]],"h":10,"c":""},{"p":[[-25.95,-6.775],[-26.484,-6.775],[-26.484,-6.579],[-25.95,-6.579]],"h":10,"c":"industrial"},{"p":[[-25.396,-5.858],[-25.45,-5.933],[-25.539,-5.958],[-25.624,-5.924],[-25.653,-5.888],[-25.671,-5.799],[-25.657,-5.755],[-25.593,-5.692],[-25.503,-5.68],[-25.425,-5.725],[-25.401,-5.765]],"h":6,"c":""},{"p":[[-28.945,-6.686],[-28.948,-6.77],[-29.024,-6.767],[-29.021,-6.683]],"h":6,"c":""},{"p":[[-29.389,-7.427],[-29.474,-7.383],[-29.559,-7.299],[-29.611,-7.192],[-29.624,-7.073],[-29.596,-6.957],[-29.532,-6.857],[-29.437,-6.784],[-29.324,-6.747],[-29.204,-6.75],[-29.093,-6.793],[-29.002,-6.87],[-28.943,-6.974],[-28.921,-7.091],[-28.933,-7.186],[-28.97,-7.275],[-29.03,-7.35],[-29.108,-7.406],[-29.199,-7.439],[-29.295,-7.446]],"h":10,"c":""},{"p":[[-29.386,-9.153],[-29.471,-9.109],[-29.556,-9.025],[-29.608,-8.917],[-29.621,-8.799],[-29.593,-8.683],[-29.528,-8.583],[-29.434,-8.51],[-29.321,-8.473],[-29.201,-8.476],[-29.09,-8.518],[-28.999,-8.596],[-28.94,-8.699],[-28.918,-8.817],[-28.93,-8.912],[-28.967,-9.0],[-29.027,-9.075],[-29.105,-9.132],[-29.196,-9.165],[-29.291,-9.172]],"h":10,"c":""},{"p":[[-28.807,-8.629],[-28.706,-8.637],[-28.725,-8.897],[-28.826,-8.89]],"h":6,"c":""},{"p":[[-25.703,-8.082],[-26.492,-8.085],[-26.49,-7.901],[-25.696,-7.9]],"h":10,"c":"industrial"},{"p":[[-27.957,-9.159],[-28.043,-9.115],[-28.128,-9.031],[-28.179,-8.924],[-28.192,-8.805],[-28.165,-8.689],[-28.1,-8.589],[-28.006,-8.516],[-27.892,-8.479],[-27.773,-8.482],[-27.662,-8.525],[-27.571,-8.602],[-27.511,-8.705],[-27.49,-8.823],[-27.502,-8.918],[-27.539,-9.007],[-27.599,-9.082],[-27.677,-9.138],[-27.767,-9.171],[-27.863,-9.178]],"h":10,"c":""},{"p":[[-29.39,-10.767],[-29.476,-10.724],[-29.561,-10.64],[-29.612,-10.532],[-29.625,-10.414],[-29.598,-10.298],[-29.533,-10.197],[-29.439,-10.125],[-29.325,-10.088],[-29.206,-10.091],[-29.094,-10.133],[-29.004,-10.211],[-28.944,-10.314],[-28.923,-10.431],[-28.935,-10.527],[-28.972,-10.615],[-29.032,-10.69],[-29.11,-10.746],[-29.2,-10.779],[-29.296,-10.786]],"h":10,"c":""},{"p":[[-29.386,-12.499],[-29.471,-12.455],[-29.556,-12.372],[-29.608,-12.264],[-29.621,-12.146],[-29.593,-12.029],[-29.529,-11.929],[-29.434,-11.856],[-29.321,-11.819],[-29.201,-11.822],[-29.09,-11.865],[-28.999,-11.943],[-28.94,-12.046],[-28.918,-12.163],[-28.93,-12.259],[-28.967,-12.347],[-29.027,-12.422],[-29.105,-12.478],[-29.196,-12.511],[-29.292,-12.518]],"h":10,"c":""},{"p":[[-28.044,-11.658],[-27.973,-11.755],[-28.118,-11.86],[-28.188,-11.763]],"h":6,"c":""},{"p":[[-26.94,-12.005],[-27.073,-12.004],[-27.07,-11.518],[-26.936,-11.518]],"h":6,"c":"industrial"},{"p":[[-27.962,-12.504],[-28.047,-12.46],[-28.132,-12.376],[-28.184,-12.269],[-28.196,-12.15],[-28.169,-12.034],[-28.104,-11.934],[-28.01,-11.861],[-27.896,-11.824],[-27.777,-11.827],[-27.666,-11.87],[-27.575,-11.947],[-27.515,-12.051],[-27.494,-12.168],[-27.506,-12.263],[-27.543,-12.352],[-27.603,-12.427],[-27.681,-12.483],[-27.771,-12.516],[-27.867,-12.523]],"h":10,"c":""},{"p":[[-25.942,-12.499],[-26.028,-12.455],[-26.112,-12.371],[-26.164,-12.263],[-26.177,-12.145],[-26.15,-12.029],[-26.085,-11.929],[-25.99,-11.856],[-25.877,-11.819],[-25.758,-11.822],[-25.646,-11.864],[-25.556,-11.942],[-25.496,-12.045],[-25.475,-12.163],[-25.486,-12.258],[-25.524,-12.347],[-25.584,-12.422],[-25.662,-12.478],[-25.752,-12.51],[-25.848,-12.518]],"h":10,"c":""},{"p":[[-27.968,-10.734],[-28.054,-10.691],[-28.139,-10.607],[-28.191,-10.499],[-28.203,-10.381],[-28.176,-10.265],[-28.111,-10.164],[-28.017,-10.091],[-27.903,-10.055],[-27.784,-10.058],[-27.673,-10.1],[-27.582,-10.178],[-27.522,-10.281],[-27.501,-10.398],[-27.513,-10.494],[-27.55,-10.582],[-27.61,-10.657],[-27.688,-10.713],[-27.778,-10.746],[-27.874,-10.753]],"h":10,"c":""},{"p":[[-25.944,-10.714],[-26.029,-10.671],[-26.114,-10.587],[-26.166,-10.479],[-26.179,-10.361],[-26.151,-10.245],[-26.087,-10.144],[-25.992,-10.072],[-25.879,-10.035],[-25.759,-10.038],[-25.648,-10.08],[-25.557,-10.158],[-25.498,-10.261],[-25.476,-10.378],[-25.488,-10.474],[-25.525,-10.562],[-25.585,-10.637],[-25.663,-10.693],[-25.754,-10.726],[-25.85,-10.733]],"h":10,"c":""},{"p":[[-24.543,-10.748],[-24.629,-10.704],[-24.714,-10.62],[-24.765,-10.513],[-24.778,-10.394],[-24.751,-10.278],[-24.686,-10.178],[-24.592,-10.105],[-24.478,-10.068],[-24.359,-10.071],[-24.247,-10.114],[-24.157,-10.191],[-24.097,-10.294],[-24.075,-10.412],[-24.088,-10.507],[-24.125,-10.595],[-24.185,-10.671],[-24.263,-10.727],[-24.353,-10.76],[-24.449,-10.767]],"h":10,"c":""},{"p":[[-22.823,-10.63],[-22.911,-10.718],[-23.022,-10.774],[-23.145,-10.791],[-23.267,-10.769],[-23.375,-10.708],[-23.462,-10.612],[-23.511,-10.492],[-23.518,-10.363],[-23.482,-10.239],[-23.407,-10.134],[-23.302,-10.06],[-23.177,-10.024],[-23.048,-10.032],[-22.929,-10.083],[-22.837,-10.166],[-22.775,-10.274],[-22.752,-10.396],[-22.768,-10.519]],"h":14,"c":""},{"p":[[-21.521,-10.647],[-21.609,-10.735],[-21.72,-10.791],[-21.843,-10.808],[-21.965,-10.785],[-22.074,-10.725],[-22.16,-10.628],[-22.209,-10.509],[-22.217,-10.38],[-22.181,-10.256],[-22.105,-10.151],[-22.0,-10.076],[-21.875,-10.041],[-21.746,-10.049],[-21.627,-10.099],[-21.535,-10.182],[-21.473,-10.29],[-21.45,-10.412],[-21.466,-10.535]],"h":14,"c":""},{"p":[[-20.273,-10.639],[-20.361,-10.727],[-20.472,-10.782],[-20.595,-10.8],[-20.717,-10.777],[-20.825,-10.716],[-20.912,-10.62],[-20.961,-10.501],[-20.968,-10.372],[-20.932,-10.247],[-20.857,-10.142],[-20.752,-10.068],[-20.627,-10.033],[-20.498,-10.041],[-20.379,-10.091],[-20.286,-10.174],[-20.225,-10.282],[-20.202,-10.404],[-20.218,-10.527]],"h":14,"c":""},{"p":[[-20.285,-12.457],[-20.373,-12.545],[-20.484,-12.601],[-20.607,-12.618],[-20.729,-12.595],[-20.838,-12.535],[-20.924,-12.438],[-20.974,-12.319],[-20.981,-12.19],[-20.945,-12.066],[-20.87,-11.961],[-20.764,-11.886],[-20.64,-11.851],[-20.51,-11.859],[-20.391,-11.909],[-20.299,-11.992],[-20.238,-12.1],[-20.214,-12.222],[-20.231,-12.345]],"h":14,"c":""},{"p":[[-21.533,-12.432],[-21.621,-12.52],[-21.732,-12.576],[-21.855,-12.593],[-21.977,-12.571],[-22.086,-12.51],[-22.172,-12.414],[-22.221,-12.294],[-22.229,-12.165],[-22.193,-12.041],[-22.117,-11.936],[-22.012,-11.862],[-21.887,-11.826],[-21.758,-11.834],[-21.639,-11.885],[-21.547,-11.968],[-21.485,-12.076],[-21.462,-12.198],[-21.478,-12.321]],"h":14,"c":""},{"p":[[-22.835,-12.428],[-22.922,-12.516],[-23.033,-12.571],[-23.156,-12.589],[-23.278,-12.566],[-23.387,-12.506],[-23.473,-12.409],[-23.523,-12.29],[-23.53,-12.161],[-23.494,-12.037],[-23.419,-11.932],[-23.313,-11.857],[-23.189,-11.822],[-23.06,-11.83],[-22.941,-11.88],[-22.848,-11.963],[-22.787,-12.071],[-22.763,-12.193],[-22.78,-12.316]],"h":14,"c":""},{"p":[[-24.537,-12.526],[-24.623,-12.482],[-24.707,-12.398],[-24.759,-12.29],[-24.772,-12.172],[-24.744,-12.056],[-24.68,-11.956],[-24.585,-11.883],[-24.472,-11.846],[-24.353,-11.849],[-24.241,-11.891],[-24.15,-11.969],[-24.091,-12.072],[-24.069,-12.189],[-24.081,-12.285],[-24.119,-12.373],[-24.179,-12.448],[-24.257,-12.504],[-24.347,-12.537],[-24.443,-12.545]],"h":10,"c":""},{"p":[[-9.748,-12.981],[-10.018,-12.977],[-10.015,-12.808],[-9.745,-12.812]],"h":6,"c":""},{"p":[[-11.717,-12.867],[-11.802,-12.867],[-11.801,-12.53],[-11.716,-12.53]],"h":6,"c":""},{"p":[[-15.793,-12.512],[-15.796,-12.815],[-16.344,-12.81],[-16.341,-12.507]],"h":10,"c":""},{"p":[[-17.096,-12.113],[-17.103,-12.03],[-16.925,-12.015],[-16.918,-12.098]],"h":6,"c":""},{"p":[[-16.942,-11.996],[-17.11,-12.001],[-17.113,-11.917],[-16.944,-11.912]],"h":6,"c":""},{"p":[[-19.029,-12.453],[-19.117,-12.541],[-19.228,-12.597],[-19.351,-12.614],[-19.473,-12.591],[-19.581,-12.531],[-19.668,-12.434],[-19.717,-12.315],[-19.724,-12.186],[-19.688,-12.062],[-19.613,-11.956],[-19.507,-11.882],[-19.383,-11.847],[-19.254,-11.855],[-19.135,-11.905],[-19.043,-11.988],[-18.981,-12.096],[-18.958,-12.218],[-18.974,-12.341]],"h":14,"c":""},{"p":[[-19.033,-10.647],[-19.121,-10.735],[-19.232,-10.791],[-19.355,-10.808],[-19.477,-10.785],[-19.585,-10.725],[-19.672,-10.628],[-19.721,-10.509],[-19.728,-10.38],[-19.692,-10.256],[-19.617,-10.151],[-19.512,-10.076],[-19.387,-10.041],[-19.258,-10.049],[-19.139,-10.099],[-19.047,-10.182],[-18.985,-10.29],[-18.962,-10.412],[-18.978,-10.535]],"h":14,"c":""},{"p":[[-17.497,-11.058],[-17.201,-11.059],[-17.202,-11.227],[-17.497,-11.227]],"h":6,"c":""},{"p":[[-16.035,-11.159],[-15.951,-11.162],[-15.948,-11.061],[-15.678,-11.07],[-15.686,-11.314],[-16.133,-11.299],[-16.126,-11.097],[-16.033,-11.1]],"h":10,"c":""},{"p":[[-14.127,-10.415],[-13.986,-10.44],[-13.995,-10.49],[-14.136,-10.465]],"h":6,"c":""},{"p":[[-13.857,-11.32],[-13.815,-11.321],[-13.812,-11.229],[-13.382,-11.245],[-13.385,-11.312],[-13.654,-11.302],[-13.655,-11.319],[-13.351,-11.33],[-13.38,-12.105],[-13.995,-12.083],[-13.967,-11.324],[-13.942,-11.325],[-13.94,-11.283],[-13.856,-11.286]],"h":14,"c":""},{"p":[[-12.267,-12.596],[-12.312,-12.511],[-12.481,-12.459],[-12.456,-12.378],[-12.238,-12.446],[-12.038,-12.34],[-12.055,-12.309],[-12.023,-12.292],[-11.99,-12.355],[-12.032,-12.378],[-11.993,-12.451]],"h":6,"c":""},{"p":[[-11.63,-11.537],[-10.947,-11.541],[-10.952,-12.516],[-11.636,-12.512]],"h":6,"c":""},{"p":[[-9.661,-12.56],[-10.785,-12.555],[-10.782,-11.76],[-9.657,-11.766]],"h":6,"c":""},{"p":[[-10.415,-11.486],[-10.415,-11.363],[-10.329,-11.363],[-10.329,-11.313],[-9.893,-11.314],[-9.893,-11.382],[-9.937,-11.382],[-9.937,-11.487]],"h":6,"c":""},{"p":[[-11.645,-11.166],[-11.642,-10.786],[-11.491,-10.787],[-11.493,-11.167]],"h":6,"c":""},{"p":[[0.561,-4.236],[0.572,-4.7],[-0.691,-4.731],[-0.703,-4.267]],"h":14,"c":""},{"p":[[-4.499,-4.48],[-3.891,-4.448],[-3.878,-4.71],[-4.485,-4.741]],"h":10,"c":""},{"p":[[-3.74,-4.429],[-3.259,-4.428],[-3.258,-4.647],[-3.739,-4.648]],"h":10,"c":""},{"p":[[-9.225,-4.395],[-9.223,-4.479],[-9.273,-4.481],[-9.27,-4.599],[-9.355,-4.601],[-9.353,-4.643],[-9.387,-4.644],[-9.394,-4.4]],"h":6,"c":""},{"p":[[1.888,-4.126],[1.855,-4.126],[1.855,-4.16],[1.982,-4.158],[1.982,-4.217],[2.893,-4.206],[2.899,-4.67],[1.693,-4.685],[1.687,-4.17],[1.813,-4.169],[1.812,-4.11],[1.888,-4.109]],"h":14,"c":""},{"p":[[0.751,-4.64],[0.751,-4.556],[0.987,-4.554],[0.988,-4.639]],"h":6,"c":""},{"p":[[3.318,-4.533],[3.315,-4.567],[3.214,-4.558],[3.209,-4.617],[3.184,-4.615],[3.19,-4.548],[3.148,-4.544],[3.16,-4.393],[3.606,-4.43],[3.602,-4.472],[3.552,-4.468],[3.539,-4.619],[3.405,-4.608],[3.41,-4.541]],"h":6,"c":""},{"p":[[24.26,-19.764],[23.038,-20.717],[21.195,-18.354],[22.417,-17.401]],"h":18,"c":"commercial"},{"p":[[21.183,-15.599],[21.054,-15.699],[20.638,-15.152],[20.771,-15.048]],"h":10,"c":"commercial"},{"p":[[21.694,-17.289],[21.365,-17.54],[21.264,-17.408],[21.593,-17.157]],"h":6,"c":""},{"p":[[18.861,-19.704],[18.203,-18.871],[18.871,-18.342],[18.945,-18.436],[18.999,-18.393],[19.154,-18.589],[19.066,-18.659],[18.995,-18.569],[18.744,-18.768],[19.244,-19.401]],"h":14,"c":"commercial"},{"p":[[13.14,-23.655],[12.536,-24.106],[12.457,-24.0],[12.602,-23.891],[12.439,-23.674],[12.933,-23.305],[13.013,-23.411],[12.977,-23.438]],"h":10,"c":""},{"p":[[14.891,-23.879],[14.129,-24.448],[13.657,-23.816],[14.419,-23.248]],"h":12,"c":"industrial"},{"p":[[15.752,-23.555],[14.563,-21.956],[15.361,-21.363],[16.55,-22.962]],"h":14,"c":"industrial"},{"p":[[21.208,-23.34],[21.094,-23.433],[21.031,-23.355],[21.144,-23.263]],"h":6,"c":""},{"p":[[19.944,-22.728],[19.129,-23.365],[18.598,-22.686],[18.745,-22.572],[18.783,-22.621],[18.818,-22.594],[18.791,-22.559],[18.845,-22.517],[18.879,-22.561],[18.949,-22.507],[18.887,-22.427],[19.003,-22.336],[19.06,-22.409],[19.115,-22.367],[19.085,-22.328],[19.217,-22.224],[19.236,-22.249],[19.368,-22.146],[19.738,-22.619],[19.813,-22.56]],"h":14,"c":""},{"p":[[20.172,-22.53],[20.103,-22.583],[20.049,-22.512],[20.118,-22.459]],"h":6,"c":""},{"p":[[20.079,-22.412],[20.009,-22.467],[19.918,-22.35],[19.989,-22.296]],"h":6,"c":""},{"p":[[21.304,-22.363],[21.173,-22.467],[20.915,-22.144],[21.189,-21.926],[21.473,-22.281],[21.435,-22.312],[21.54,-22.444],[21.435,-22.528]],"h":10,"c":""},{"p":[[21.22,-21.575],[21.315,-21.699],[20.938,-21.987],[20.843,-21.862]],"h":6,"c":""},{"p":[[20.774,-20.717],[21.162,-21.241],[20.695,-21.586],[20.268,-21.009],[20.404,-20.908],[20.444,-20.962]],"h":10,"c":""},{"p":[[18.473,-21.606],[17.783,-20.712],[18.243,-20.358],[18.932,-21.251]],"h":14,"c":"commercial"},{"p":[[17.992,-19.883],[17.437,-20.326],[17.083,-19.884],[17.639,-19.44]],"h":14,"c":"industrial"},{"p":[[19.756,-20.887],[18.912,-19.815],[19.387,-19.44],[19.748,-19.897],[19.86,-19.809],[20.345,-20.423]],"h":14,"c":"commercial"},{"p":[[23.582,-21.574],[23.373,-21.307],[23.792,-20.979],[24.001,-21.245]],"h":10,"c":"industrial"},{"p":[[24.399,-20.67],[23.932,-21.028],[23.73,-20.764],[24.197,-20.406]],"h":10,"c":"warehouse"},{"p":[[26.287,-21.04],[26.29,-20.914],[26.349,-20.915],[26.348,-20.965],[26.398,-20.966],[26.397,-21.042]],"h":6,"c":""},{"p":[[24.649,-20.026],[25.024,-20.511],[24.594,-20.844],[24.219,-20.358]],"h":18,"c":"industrial"},{"p":[[22.999,-22.027],[22.709,-22.254],[22.539,-22.038],[22.829,-21.811]],"h":9,"c":"industrial"},{"p":[[22.19,-23.529],[22.212,-23.346],[22.302,-23.163],[22.388,-23.087],[22.482,-23.04],[22.55,-23.044],[22.629,-23.087],[22.867,-23.422],[22.712,-23.558],[22.55,-23.335],[22.374,-23.44],[22.341,-23.497],[22.273,-23.529]],"h":10,"c":""},{"p":[[23.526,-23.391],[23.336,-23.556],[23.104,-23.288],[23.293,-23.123]],"h":12,"c":"church"}],"road":[{"p":[[27.64,-23.377],[27.464,-23.147]],"w":14},{"p":[[12.61,-23.377],[13.804,-22.492],[13.907,-22.492],[14.081,-22.656],[14.411,-23.094]],"w":5},{"p":[[27.226,-22.585],[27.834,-23.377]],"w":14},{"p":[[26.787,-22.938],[26.217,-23.377]],"w":14},{"p":[[25.675,-23.377],[25.795,-23.288]],"w":14},{"p":[[21.771,-23.377],[22.544,-22.775]],"w":14},{"p":[[18.411,-23.377],[17.806,-22.605]],"w":11},{"p":[[13.854,-21.913],[11.939,-23.377]],"w":11},{"p":[[11.724,-23.377],[13.77,-21.804]],"w":11},{"p":[[16.808,-23.377],[17.806,-22.605]],"w":7},{"p":[[14.954,-23.377],[14.444,-22.693]],"w":7},{"p":[[14.411,-23.094],[14.624,-23.377]],"w":5},{"p":[[13.801,-23.377],[14.113,-23.139],[14.201,-23.254]],"w":5},{"p":[[12.799,-22.707],[13.29,-23.377]],"w":5},{"p":[[14.039,-23.377],[14.411,-23.094]],"w":5},{"p":[[14.113,-23.139],[14.276,-23.017]],"w":5},{"p":[[23.021,-23.377],[22.544,-22.775]],"w":7},{"p":[[23.979,-23.377],[26.296,-21.625]],"w":7},{"p":[[14.444,-22.693],[14.868,-22.366]],"w":7},{"p":[[14.444,-22.693],[13.854,-21.913]],"w":7},{"p":[[22.544,-22.775],[23.553,-21.996]],"w":14},{"p":[[26.926,-22.446],[26.605,-22.027]],"w":14},{"p":[[27.04,-22.363],[27.226,-22.585]],"w":14},{"p":[[26.926,-22.446],[27.04,-22.363]],"w":14},{"p":[[25.795,-23.288],[26.081,-22.946],[26.602,-22.542],[26.671,-22.34],[26.605,-22.027]],"w":14},{"p":[[27.088,-22.684],[26.926,-22.446]],"w":14},{"p":[[27.226,-22.585],[27.088,-22.684]],"w":14},{"p":[[25.795,-23.288],[26.926,-22.446]],"w":14},{"p":[[27.464,-23.147],[27.088,-22.684]],"w":14},{"p":[[27.464,-23.147],[27.193,-22.947],[27.102,-22.914],[26.787,-22.938]],"w":14},{"p":[[27.088,-22.684],[26.787,-22.938]],"w":14},{"p":[[29.205,-21.015],[27.226,-22.585]],"w":14},{"p":[[27.04,-22.363],[29.205,-20.687]],"w":14},{"p":[[20.068,-19.495],[18.849,-17.894]],"w":7},{"p":[[17.714,-18.788],[18.849,-17.894]],"w":11},{"p":[[16.914,-19.424],[17.714,-18.788]],"w":11},{"p":[[21.387,-17.823],[22.278,-17.135],[24.495,-19.964],[23.012,-21.101]],"w":7},{"p":[[19.676,-19.807],[20.068,-19.495]],"w":7},{"p":[[20.818,-18.262],[23.012,-21.101]],"w":7},{"p":[[20.76,-20.404],[20.068,-19.495]],"w":7},{"p":[[19.574,-21.248],[17.714,-18.788]],"w":7},{"p":[[16.914,-19.424],[16.814,-19.605],[16.016,-20.232]],"w":11},{"p":[[15.93,-20.118],[16.708,-19.486],[16.914,-19.424]],"w":11},{"p":[[16.016,-20.232],[15.93,-20.118]],"w":11},{"p":[[15.229,-20.538],[15.377,-20.291],[15.581,-20.073]],"w":5},{"p":[[13.77,-21.804],[15.93,-20.118]],"w":11},{"p":[[19.574,-21.248],[20.76,-20.404]],"w":7},{"p":[[24.332,-21.395],[24.582,-21.043],[25.11,-20.647],[25.161,-20.552],[25.183,-20.369],[25.027,-19.971]],"w":14},{"p":[[25.455,-20.529],[25.027,-19.971]],"w":14},{"p":[[25.455,-20.529],[25.563,-20.445]],"w":14},{"p":[[24.98,-20.895],[25.455,-20.529]],"w":14},{"p":[[25.834,-21.023],[25.455,-20.529]],"w":14},{"p":[[25.834,-21.023],[25.543,-20.829],[25.441,-20.805],[24.98,-20.895]],"w":14},{"p":[[26.296,-21.625],[25.834,-21.023]],"w":14},{"p":[[25.563,-20.445],[27.04,-22.363]],"w":14},{"p":[[26.605,-22.027],[26.296,-21.625]],"w":14},{"p":[[23.342,-21.714],[23.553,-21.996]],"w":7},{"p":[[17.806,-22.605],[19.574,-21.248]],"w":7},{"p":[[22.544,-22.775],[20.958,-20.623],[20.76,-20.404]],"w":7},{"p":[[23.553,-21.996],[24.332,-21.395]],"w":14},{"p":[[23.342,-21.714],[23.288,-21.755]],"w":7},{"p":[[23.012,-21.101],[22.928,-21.165],[23.342,-21.714]],"w":7},{"p":[[24.332,-21.395],[24.98,-20.895]],"w":14},{"p":[[17.806,-22.605],[16.016,-20.232]],"w":11},{"p":[[16.016,-20.232],[13.854,-21.913]],"w":11},{"p":[[13.854,-21.913],[13.77,-21.804]],"w":7},{"p":[[-21.208,-9.638],[-29.205,-9.642]],"w":5},{"p":[[-29.205,-11.41],[-26.859,-11.422],[-26.849,-13.058]],"w":5},{"p":[[-21.208,-9.638],[-21.24,-12.912],[-18.565,-12.922]],"w":5},{"p":[[-17.771,-11.471],[-17.767,-10.28],[-17.714,-10.2],[-17.634,-10.202],[-17.578,-10.259],[-17.583,-10.942]],"w":5},{"p":[[-23.833,-12.905],[-23.828,-9.635],[-23.785,-9.586],[-23.776,-9.111]],"w":5},{"p":[[-21.24,-12.912],[-25.089,-12.901],[-25.066,-9.106]],"w":5},{"p":[[-22.451,-9.112],[-22.492,-12.909]],"w":5},{"p":[[-16.675,-9.117],[-26.832,-9.094],[-26.859,-11.422],[-19.979,-11.459],[-19.962,-9.645],[-21.208,-9.638]],"w":5},{"p":[[-16.672,-7.804],[-16.685,-12.941]],"w":5},{"p":[[-11.594,-10.0],[-9.691,-10.015],[-9.631,-10.124],[-9.631,-10.449]],"w":7},{"p":[[-11.691,-9.89],[-11.594,-10.0],[-11.581,-10.597],[-11.737,-10.713],[-11.763,-11.023],[-11.734,-11.455]],"w":5},{"p":[[-15.202,-10.227],[-15.212,-10.816],[-15.232,-10.852],[-15.277,-10.875],[-16.18,-10.878],[-16.247,-10.844],[-16.261,-10.778],[-16.266,-10.213]],"w":5},{"p":[[-16.264,-10.513],[-15.207,-10.532]],"w":5},{"p":[[-16.962,-10.94],[-16.96,-10.319],[-16.904,-10.202],[-14.512,-10.235]],"w":5},{"p":[[-17.769,-10.943],[-16.68,-10.94]],"w":5},{"p":[[-15.473,-10.742],[-15.475,-11.483]],"w":5},{"p":[[-10.792,-11.447],[-10.771,-10.023]],"w":5},{"p":[[-9.631,-10.449],[-9.472,-10.623],[-9.467,-11.403],[-9.708,-11.432],[-9.755,-11.408],[-9.753,-10.57]],"w":7},{"p":[[-9.753,-10.57],[-9.631,-10.449]],"w":7},{"p":[[1.065,-9.894],[1.041,-11.464]],"w":7},{"p":[[3.008,-9.924],[2.999,-11.466]],"w":7},{"p":[[1.041,-11.464],[-1.531,-11.461]],"w":7},{"p":[[2.999,-11.466],[1.041,-11.464]],"w":7},{"p":[[5.566,-11.469],[2.999,-11.466]],"w":7},{"p":[[-1.531,-11.461],[-1.534,-12.783]],"w":7},{"p":[[-8.898,-11.515],[-8.92,-12.78]],"w":7},{"p":[[-10.255,-12.657],[-9.631,-12.672],[-9.605,-12.62],[-9.594,-11.708],[-10.539,-11.682],[-10.64,-11.63],[-10.792,-11.447]],"w":5},{"p":[[-1.531,-11.461],[-8.898,-11.515]],"w":7},{"p":[[-11.734,-11.455],[-10.792,-11.447]],"w":5},{"p":[[-14.549,-13.098],[-13.476,-13.156],[-12.621,-13.092],[-11.591,-13.162],[-10.688,-13.099],[-9.779,-13.174],[-9.264,-13.159],[-9.187,-13.083],[-9.203,-11.796],[-9.149,-10.823],[-9.184,-9.807]],"w":5},{"p":[[-14.528,-11.488],[-19.979,-11.459]],"w":5},{"p":[[-11.734,-11.455],[-11.688,-11.784],[-11.664,-12.587]],"w":5},{"p":[[-15.654,-11.482],[-15.58,-12.183],[-15.552,-12.216],[-15.596,-12.314],[-15.578,-12.593],[-15.457,-12.697],[-15.291,-12.667],[-15.219,-12.56],[-15.233,-12.26],[-15.323,-12.169],[-15.51,-12.18]],"w":5},{"p":[[-15.51,-12.18],[-15.552,-12.216]],"w":5},{"p":[[-10.823,-13.115],[-10.875,-12.669],[-10.869,-11.589],[-10.792,-11.447]],"w":5},{"p":[[-12.532,-13.097],[-12.541,-12.765]],"w":5},{"p":[[-13.168,-13.127],[-13.175,-12.861],[-13.076,-12.861]],"w":5},{"p":[[-12.541,-12.765],[-13.075,-12.761],[-13.077,-12.914],[-11.91,-12.923],[-11.909,-12.771]],"w":5},{"p":[[-11.909,-12.771],[-12.541,-12.765]],"w":5},{"p":[[5.56,-12.943],[5.566,-11.469]],"w":7},{"p":[[-19.995,-12.917],[-19.979,-11.459]],"w":5},{"p":[[20.47,-16.616],[21.755,-15.607]],"w":11},{"p":[[20.974,-17.274],[21.451,-16.877]],"w":7},{"p":[[20.974,-17.274],[20.47,-16.616]],"w":7},{"p":[[20.818,-18.262],[21.387,-17.823]],"w":7},{"p":[[21.755,-15.607],[22.002,-15.802],[25.563,-20.445]],"w":14},{"p":[[25.027,-19.971],[21.886,-15.88],[21.755,-15.607]],"w":14},{"p":[[21.387,-17.823],[20.974,-17.274]],"w":7},{"p":[[20.848,-17.36],[20.974,-17.274]],"w":7},{"p":[[18.849,-17.894],[20.47,-16.616]],"w":11},{"p":[[21.755,-15.607],[20.911,-14.36],[16.133,-8.074],[15.561,-7.453],[14.962,-6.905],[14.027,-6.248],[13.246,-5.838],[12.147,-5.434]],"w":11},{"p":[[12.06,-5.014],[17.75,-4.972],[20.21,-5.07],[21.197,-5.171],[22.267,-5.377],[23.503,-5.706],[24.939,-6.224],[26.553,-7.031],[27.92,-7.981],[29.205,-9.004]],"w":14},{"p":[[9.688,-8.382],[9.652,-11.473],[5.566,-11.469]],"w":7},{"p":[[5.566,-11.469],[5.597,-8.38]],"w":7},{"p":[[-1.524,-8.377],[-1.531,-11.461]],"w":7},{"p":[[3.008,-9.924],[1.065,-9.894]],"w":7},{"p":[[5.597,-8.38],[9.688,-8.382]],"w":7},{"p":[[3.017,-8.379],[5.597,-8.38]],"w":7},{"p":[[1.059,-8.378],[3.017,-8.379]],"w":7},{"p":[[-1.524,-8.377],[1.059,-8.378]],"w":7},{"p":[[3.017,-8.379],[3.008,-9.924]],"w":7},{"p":[[1.065,-9.894],[1.059,-8.378]],"w":7},{"p":[[-8.883,-8.319],[-1.524,-8.377]],"w":7},{"p":[[-11.654,-8.173],[-11.589,-8.317],[-11.426,-8.414],[-10.871,-8.42],[-10.871,-8.585],[-11.429,-8.58],[-11.558,-8.616],[-11.659,-8.716]],"w":5},{"p":[[-16.545,-8.619],[-15.167,-8.626],[-15.099,-8.662],[-15.083,-8.721],[-15.091,-8.931]],"w":5},{"p":[[-16.101,-9.178],[-16.091,-8.622]],"w":5},{"p":[[-15.466,-8.629],[-15.434,-8.678],[-15.437,-8.737],[-15.532,-8.795],[-15.589,-8.77],[-15.616,-8.714],[-15.581,-8.628]],"w":5},{"p":[[-14.865,-5.099],[-14.93,-5.044],[-18.556,-5.03],[-18.565,-13.094]],"w":5},{"p":[[-14.865,-5.099],[-14.891,-7.528],[-14.644,-7.842],[-14.52,-8.098],[-14.492,-8.63],[-14.549,-13.098],[-18.432,-13.12],[-18.565,-13.094]],"w":5},{"p":[[-15.668,-9.178],[-15.662,-9.437],[-15.639,-9.483],[-15.104,-9.502]],"w":5},{"p":[[-17.122,-9.307],[-17.032,-9.361],[-16.676,-9.365]],"w":5},{"p":[[-17.122,-9.483],[-17.02,-9.54],[-16.676,-9.543]],"w":5},{"p":[[-15.106,-7.809],[-18.331,-7.798],[-18.345,-11.468]],"w":5},{"p":[[-16.517,-10.094],[-16.516,-9.264],[-16.473,-9.192],[-15.177,-9.178],[-15.136,-9.191],[-15.103,-9.258],[-15.107,-10.114]],"w":5},{"p":[[-8.883,-8.319],[-8.898,-11.515]],"w":7},{"p":[[-16.514,-9.465],[-16.076,-9.473],[-16.081,-10.1]],"w":5},{"p":[[-17.135,-9.665],[-17.035,-9.725],[-16.677,-9.728]],"w":5},{"p":[[-17.15,-10.01],[-16.967,-10.095],[-16.678,-10.087]],"w":5},{"p":[[-16.678,-10.189],[-16.517,-10.094],[-14.511,-10.122]],"w":5},{"p":[[-16.904,-10.202],[-16.907,-10.093]],"w":5},{"p":[[-17.753,-10.225],[-17.783,-10.11]],"w":5},{"p":[[-17.961,-10.025],[-17.783,-10.11],[-17.577,-10.105]],"w":5},{"p":[[-17.963,-9.831],[-17.848,-9.906],[-17.576,-9.91]],"w":5},{"p":[[-17.571,-9.111],[-17.578,-10.259]],"w":5},{"p":[[-17.96,-9.658],[-17.855,-9.721],[-17.575,-9.721]],"w":5},{"p":[[-19.962,-9.645],[-18.554,-9.654]],"w":5},{"p":[[-17.967,-9.476],[-17.851,-9.544],[-17.574,-9.542]],"w":5},{"p":[[-17.948,-9.297],[-17.84,-9.361],[-17.573,-9.365]],"w":5},{"p":[[-26.855,-8.112],[-26.832,-9.094]],"w":5},{"p":[[-18.565,-13.094],[-29.205,-13.046]],"w":5},{"p":[[-23.767,-7.753],[-23.776,-9.111]],"w":5},{"p":[[-17.786,-7.8],[-17.792,-9.109]],"w":5},{"p":[[-26.85,-6.476],[-21.341,-6.465],[-21.308,-9.109],[-21.378,-9.19],[-21.398,-9.641]],"w":5},{"p":[[-29.205,-4.949],[-23.771,-4.99],[-21.292,-4.973],[-18.556,-5.03]],"w":5},{"p":[[-22.666,-6.061],[-22.699,-9.112]],"w":5},{"p":[[-26.86,-7.752],[-26.838,-4.967]],"w":5},{"p":[[-19.89,-5.02],[-19.901,-7.769],[-26.86,-7.752],[-26.855,-8.112],[-29.205,-8.095]],"w":5},{"p":[[-21.335,-7.166],[-19.907,-7.191]],"w":5},{"p":[[-18.556,-7.191],[-19.907,-7.191]],"w":5},{"p":[[-21.978,-6.947],[-21.976,-6.467]],"w":5},{"p":[[-23.767,-7.753],[-23.771,-4.99]],"w":5},{"p":[[-11.638,-5.986],[-11.317,-5.989],[-11.331,-7.439],[-12.084,-7.441]],"w":5},{"p":[[-11.475,-7.437],[-11.471,-5.988]],"w":5},{"p":[[-8.868,-5.061],[-8.883,-8.319]],"w":7},{"p":[[-11.473,-6.727],[-11.324,-6.726]],"w":5},{"p":[[-11.691,-9.89],[-11.729,-9.855],[-11.73,-5.11]],"w":5},{"p":[[-11.632,-5.11],[-11.655,-9.852],[-11.691,-9.89]],"w":5},{"p":[[-14.891,-7.528],[-18.556,-7.518]],"w":5},{"p":[[-12.091,-8.074],[-12.084,-7.441]],"w":5},{"p":[[-11.918,-7.437],[-11.92,-8.053]],"w":5},{"p":[[-9.128,-5.068],[-9.163,-5.441],[-9.17,-6.208],[-9.17,-7.9],[-9.132,-8.795],[-9.184,-9.807]],"w":5},{"p":[[3.006,-5.0],[3.017,-8.379]],"w":7},{"p":[[1.059,-8.378],[1.053,-4.985]],"w":7},{"p":[[-1.476,-4.966],[-1.524,-8.377]],"w":7},{"p":[[5.597,-8.38],[5.618,-5.019]],"w":7},{"p":[[9.688,-8.382],[9.694,-5.024]],"w":7},{"p":[[10.933,-5.026],[9.694,-5.024]],"w":14},{"p":[[9.694,-5.024],[5.618,-5.019]],"w":14},{"p":[[5.618,-5.019],[3.006,-5.0]],"w":14},{"p":[[6.064,-4.31],[8.56,-4.329]],"w":5},{"p":[[1.053,-4.985],[-1.476,-4.966]],"w":14},{"p":[[3.006,-5.0],[1.053,-4.985]],"w":14},{"p":[[-1.476,-4.966],[-8.868,-5.061]],"w":14},{"p":[[-8.868,-5.061],[-9.128,-5.068]],"w":14},{"p":[[-11.73,-5.11],[-14.865,-5.099]],"w":5},{"p":[[-9.128,-5.068],[-11.632,-5.11]],"w":5},{"p":[[-11.632,-5.11],[-11.73,-5.11]],"w":5},{"p":[[-19.895,-5.639],[-21.315,-5.662]],"w":5},{"p":[[-21.341,-6.465],[-21.292,-4.973]],"w":5},{"p":[[-25.212,-4.979],[-25.217,-6.473]],"w":5},{"p":[[-25.918,-6.474],[-25.913,-4.974]],"w":5},{"p":[[-26.843,-5.517],[-25.915,-5.525]],"w":5},{"p":[[-29.205,-6.031],[-26.847,-6.024]],"w":5},{"p":[[-7.133,-2.373],[0.527,-2.402]],"w":5},{"p":[[-3.364,-2.973],[-3.365,-3.646],[-6.688,-3.643],[-6.687,-2.955]],"w":5},{"p":[[4.653,-3.408],[1.33,-3.389]],"w":5},{"p":[[3.052,-3.013],[3.05,-3.916],[1.329,-3.911],[1.331,-3.005]],"w":5},{"p":[[-1.476,-4.966],[-1.524,-3.916],[-1.526,-2.983]],"w":5},{"p":[[8.548,-3.037],[8.575,-3.235],[8.556,-4.671],[6.064,-4.642],[6.066,-3.026]],"w":5},{"p":[[5.618,-5.019],[5.613,-3.024]],"w":5},{"p":[[6.065,-3.565],[8.57,-3.594]],"w":5},{"p":[[6.066,-3.026],[5.613,-3.024]],"w":5},{"p":[[0.524,-2.994],[-1.526,-2.983]],"w":5},{"p":[[0.767,-2.429],[8.551,-2.448]],"w":5},{"p":[[10.933,-5.026],[12.06,-5.014]],"w":14},{"p":[[12.06,-5.014],[12.017,-5.255],[12.062,-5.362],[12.147,-5.434]],"w":11},{"p":[[12.147,-5.434],[10.933,-5.026]],"w":14},{"p":[[-17.751,-5.032],[-20.346,5.454]],"w":5},{"p":[[0.778,0.094],[8.562,0.075]],"w":5},{"p":[[-7.12,0.149],[0.541,0.121]],"w":5},{"p":[[-1.526,-2.983],[-7.136,-2.953],[-7.117,0.678],[0.543,0.637],[0.524,-2.994]],"w":5},{"p":[[-3.364,-2.973],[-3.347,0.657]],"w":5},{"p":[[-7.125,-0.838],[0.535,-0.867]],"w":5},{"p":[[-7.122,-0.316],[0.538,-0.345]],"w":5},{"p":[[0.776,-0.371],[8.56,-0.391]],"w":5},{"p":[[0.774,-0.893],[8.557,-0.913]],"w":5},{"p":[[5.613,-3.024],[0.764,-3.002],[0.78,0.626],[8.564,0.591],[8.548,-3.037],[6.066,-3.026]],"w":5},{"p":[[0.771,-1.394],[8.555,-1.413]],"w":5},{"p":[[4.652,-3.674],[4.675,0.608]],"w":5},{"p":[[0.769,-1.887],[8.553,-1.906]],"w":5},{"p":[[-7.13,-1.832],[0.53,-1.861]],"w":5},{"p":[[-7.128,-1.338],[0.533,-1.367]],"w":5},{"p":[[21.415,19.878],[21.318,19.862],[21.269,19.815],[20.873,18.629]],"w":5},{"p":[[11.754,23.377],[29.205,17.28]],"w":18},{"p":[[29.205,17.153],[11.424,23.377]],"w":18}],"bridge":[{"p":[[24.939,-6.224],[25.186,-6.329],[26.553,-7.031],[27.328,-7.569],[27.92,-7.981],[28.573,-8.506]]}],"real":{"fetched":"2026-12-18 17:31","terms":{"IT001":"선광신컨테이너터미널","IT002":"E1컨테이너터미널","IT003":"인천컨테이너터미널","IT004":"한진인천컨테이너터미널","IT006":"국제여객부두"},"visits":[{"term":"IT001","berth":"B3","code":"XIMZ","call":"038","name":"XIN MING ZHOU 20","arr":-23.8,"atb":true,"dep":-6.0,"close":-25.0},{"term":"IT004","berth":"A","code":"STZH","call":"003","name":"SITC ZHI","arr":-22.6,"atb":true,"dep":-7.0,"close":-46.0},{"term":"IT001","berth":"B2","code":"SPCQ","call":"023","name":"POS QINGDAO","arr":-20.2,"atb":true,"dep":7.0,"close":-223.0},{"term":"IT004","berth":"B","code":"SMTK","call":"022","name":"SM TOKYO","arr":-15.833,"atb":true,"dep":-6.0,"close":-28.0},{"term":"IT001","berth":"B1","code":"HSIC","call":"136","name":"HANSUNG INCHEON","arr":-12.9,"atb":true,"dep":-2.0,"close":null},{"term":"IT004","berth":"C","code":"CGRH","call":"003","name":"GUO REN HAI","arr":-4.7,"atb":true,"dep":7.0,"close":-18.0},{"term":"IT004","berth":"C","code":"DXHD","call":"049","name":"","arr":7.0,"atb":true,"dep":18.0,"close":-5.0},{"term":"IT004","berth":"A","code":"DJPL","call":"002","name":"DONGJIN PACIFIC LINK","arr":8.0,"atb":true,"dep":23.0,"close":-12.0},{"term":"IT001","berth":"B2","code":"DXHD","call":"001","name":"XIN HE DA","arr":8.3,"atb":true,"dep":18.0,"close":-12.0},{"term":"IT004","berth":"B","code":"CKTR","call":"022","name":"SKY TIARA","arr":8.35,"atb":true,"dep":18.0,"close":-4.0},{"term":"IT001","berth":"B3","code":"DWAD","call":"091","name":"AN DONG68","arr":8.7,"atb":true,"dep":21.0,"close":-3.0},{"term":"IT001","berth":"B1","code":"KSLC","call":"025","name":"SUNNY LILAC","arr":9.3,"atb":true,"dep":20.0,"close":8.0},{"term":"IT004","berth":"C","code":"MXBZ","call":"002","name":"XIN BIN ZHOU","arr":13.0,"atb":true,"dep":30.0,"close":-5.0},{"term":"IT001","berth":"B3","code":"EADL","call":"005","name":"","arr":19.0,"atb":false,"dep":27.0,"close":-8.0},{"term":"IT004","berth":"B","code":"KSLR","call":"009","name":"SUNNY LAUREL","arr":19.0,"atb":false,"dep":36.0,"close":-66.0},{"term":"IT001","berth":"B1","code":"SMHR","call":"011","name":"","arr":23.0,"atb":false,"dep":31.0,"close":22.0},{"term":"IT004","berth":"A","code":"ARKO","call":"134","name":"A ROKKO","arr":24.0,"atb":false,"dep":34.5,"close":13.0},{"term":"IT004","berth":"C","code":"XTPG","call":"045","name":"XIN TAI PING","arr":32.0,"atb":false,"dep":39.0,"close":-5.0}],"qcw":[{"term":"IT001","qc":"QC117","berth":"B3","code":"XIMZ","call":"038","name":"XIN MING ZHOU 20","t0":-22.2,"t1":-6.0,"open":false,"dis":182,"lod":167,"disP":182,"lodP":167},{"term":"IT001","qc":"QC105","berth":"B3","code":"XIMZ","call":"038","name":"XIN MING ZHOU 20","t0":-22.193,"t1":-6.0,"open":false,"dis":185,"lod":208,"disP":185,"lodP":208},{"term":"IT001","qc":"QC116","berth":"B3","code":"XIMZ","call":"038","name":"XIN MING ZHOU 20","t0":-22.107,"t1":-6.0,"open":false,"dis":162,"lod":203,"disP":162,"lodP":204},{"term":"IT001","qc":"QC104","berth":"B2","code":"SPCQ","call":"023","name":"POS QINGDAO","t0":-19.176,"t1":-2.0,"open":false,"dis":134,"lod":174,"disP":134,"lodP":174},{"term":"IT001","qc":"QC103","berth":"B2","code":"SPCQ","call":"023","name":"POS QINGDAO","t0":-19.114,"t1":-2.0,"open":false,"dis":125,"lod":211,"disP":125,"lodP":211},{"term":"IT001","qc":"QC102","berth":"B1","code":"HSIC","call":"136","name":"HANSUNG INCHEON","t0":-12.0,"t1":-2.0,"open":false,"dis":98,"lod":112,"disP":98,"lodP":112},{"term":"IT001","qc":"QC101","berth":"B1","code":"HSIC","call":"136","name":"HANSUNG INCHEON","t0":-11.967,"t1":-2.0,"open":false,"dis":99,"lod":104,"disP":99,"lodP":104},{"term":"IT001","qc":"QC105","berth":"B2","code":"DXHD","call":"001","name":"XIN HE DA","t0":9.283,"t1":18.0,"open":false,"dis":220,"lod":0,"disP":220,"lodP":0},{"term":"IT001","qc":"QC104","berth":"B2","code":"DXHD","call":"001","name":"XIN HE DA","t0":9.296,"t1":18.0,"open":false,"dis":212,"lod":0,"disP":212,"lodP":0},{"term":"IT001","qc":"QC117","berth":"B3","code":"DWAD","call":"091","name":"AN DONG68","t0":9.277,"t1":21.0,"open":false,"dis":140,"lod":115,"disP":140,"lodP":146},{"term":"IT001","qc":"QC101","berth":"B1","code":"KSLC","call":"025","name":"SUNNY LILAC","t0":9.9,"t1":18.0,"open":false,"dis":55,"lod":79,"disP":55,"lodP":79},{"term":"IT001","qc":"QC102","berth":"B1","code":"KSLC","call":"025","name":"SUNNY LILAC","t0":10.014,"t1":20.0,"open":false,"dis":135,"lod":65,"disP":139,"lodP":125},{"term":"IT001","qc":"QC103","berth":"B1","code":"KSLC","call":"025","name":"SUNNY LILAC","t0":9.85,"t1":18.0,"open":false,"dis":61,"lod":103,"disP":61,"lodP":103},{"term":"IT004","qc":"QC101","berth":"A","code":"DJPL","call":"002","name":"DONGJIN PACIFIC LINK","t0":8.75,"t1":17.313,"open":false,"dis":97,"lod":128,"disP":97,"lodP":223},{"term":"IT004","qc":"QC102","berth":"A","code":"DJPL","call":"002","name":"DONGJIN PACIFIC LINK","t0":8.75,"t1":17.446,"open":false,"dis":115,"lod":91,"disP":115,"lodP":185},{"term":"IT004","qc":"QC103","berth":"A","code":"DJPL","call":"002","name":"DONGJIN PACIFIC LINK","t0":8.75,"t1":17.471,"open":false,"dis":115,"lod":87,"disP":115,"lodP":91},{"term":"IT004","qc":"QC107","berth":"C","code":"CGRH","call":"003","name":"GUO REN HAI","t0":-4.25,"t1":7.0,"open":true,"dis":0,"lod":0,"disP":17,"lodP":145},{"term":"IT004","qc":"QC105","berth":"C","code":"CGRH","call":"003","name":"GUO REN HAI","t0":-1.5,"t1":2.957,"open":false,"dis":0,"lod":84,"disP":0,"lodP":84},{"term":"IT004","qc":"QC107","berth":"C","code":"MXBZ","call":"002","name":"XIN BIN ZHOU","t0":13.75,"t1":17.451,"open":false,"dis":63,"lod":0,"disP":235,"lodP":126},{"term":"IT004","qc":"QC106","berth":"C","code":"MXBZ","call":"002","name":"XIN BIN ZHOU","t0":13.75,"t1":17.454,"open":false,"dis":66,"lod":24,"disP":220,"lodP":127},{"term":"IT004","qc":"QC105","berth":"C","code":"MXBZ","call":"002","name":"XIN BIN ZHOU","t0":19.0,"t1":24.0,"open":true,"dis":0,"lod":0,"disP":118,"lodP":6},{"term":"IT004","qc":"QC101","berth":"C","code":"XTPG","call":"045","name":"XIN TAI PING","t0":24.0,"t1":32.0,"open":true,"dis":0,"lod":0,"disP":69,"lodP":45},{"term":"IT004","qc":"QC102","berth":"C","code":"XTPG","call":"045","name":"XIN TAI PING","t0":24.0,"t1":32.0,"open":true,"dis":0,"lod":0,"disP":58,"lodP":69},{"term":"IT004","qc":"QC105","berth":"B","code":"KSLR","call":"009","name":"SUNNY LAUREL","t0":25.0,"t1":35.25,"open":true,"dis":0,"lod":0,"disP":71,"lodP":137},{"term":"IT004","qc":"QC104","berth":"B","code":"KSLR","call":"009","name":"SUNNY LAUREL","t0":19.75,"t1":35.25,"open":true,"dis":0,"lod":0,"disP":218,"lodP":171},{"term":"IT004","qc":"QC103","berth":"B","code":"KSLR","call":"009","name":"SUNNY LAUREL","t0":19.75,"t1":35.25,"open":true,"dis":0,"lod":0,"disP":216,"lodP":131},{"term":"IT004","qc":"QC102","berth":"A","code":"ARKO","call":"134","name":"A ROKKO","t0":25.75,"t1":34.0,"open":true,"dis":0,"lod":0,"disP":64,"lodP":167},{"term":"IT004","qc":"QC101","berth":"A","code":"ARKO","call":"134","name":"A ROKKO","t0":25.75,"t1":34.0,"open":true,"dis":0,"lod":0,"disP":87,"lodP":143},{"term":"IT004","qc":"QC103","berth":"A","code":"STZH","call":"003","name":"SITC ZHI","t0":-22.25,"t1":-7.901,"open":false,"dis":178,"lod":145,"disP":178,"lodP":145},{"term":"IT004","qc":"QC104","berth":"B","code":"SMTK","call":"022","name":"SM TOKYO","t0":-15.25,"t1":-6.849,"open":false,"dis":122,"lod":91,"disP":122,"lodP":91},{"term":"IT004","qc":"QC105","berth":"B","code":"SMTK","call":"022","name":"SM TOKYO","t0":-15.25,"t1":-6.911,"open":false,"dis":136,"lod":89,"disP":136,"lodP":89},{"term":"IT004","qc":"QC106","berth":"C","code":"CGRH","call":"003","name":"GUO REN HAI","t0":-4.25,"t1":-1.638,"open":false,"dis":17,"lod":61,"disP":17,"lodP":61},{"term":"IT004","qc":"QC104","berth":"B","code":"CKTR","call":"022","name":"SKY TIARA","t0":8.75,"t1":16.246,"open":false,"dis":128,"lod":101,"disP":128,"lodP":101},{"term":"IT004","qc":"QC105","berth":"B","code":"CKTR","call":"022","name":"SKY TIARA","t0":8.75,"t1":16.769,"open":false,"dis":109,"lod":118,"disP":109,"lodP":118}],"box":{"IT001:KSLC:025":{"n":270,"sz":{"20":81,"4H":189},"ops":{"KMD":189,"POL":66,"NSL":15}},"IT001:DXHD:001":{"n":132,"sz":{"20":62,"4H":70},"ops":{"TJM":46,"JCS":40,"PCL":22}},"IT001:DWAD:091":{"n":59,"sz":{"20":23,"4H":36},"ops":{"DWS":59}},"IT001:HSIC:136":{"n":448,"sz":{"20":96,"4H":308,"40":36,"45":8},"ops":{"HSL":264,"WDF":116,"SKR":38}},"IT001:SPCQ:023":{"n":600,"sz":{"20":219,"4H":381},"ops":{"POL":378,"CKL":171,"SML":51}},"IT001:XIMZ:038":{"n":864,"sz":{"20":498,"4H":366},"ops":{"CYS":297,"DWS":249,"EAS":138}},"IT004:XTPG:045":{"n":20,"sz":{"20":4,"40":16},"ops":{"SIF":20}},"IT004:ARKO:134":{"n":18,"sz":{"20":10,"40":8},"ops":{"COH":18}},"IT004:KSLR:009":{"n":357,"sz":{"20":123,"40":234},"ops":{"KMD":357}},"IT004:CKTR:022":{"n":204,"sz":{"20":74,"40":130},"ops":{"CKL":204}},"IT004:DJPL:002":{"n":381,"sz":{"20":171,"40":210},"ops":{"DJS":381}},"IT004:SMTK:022":{"n":292,"sz":{"20":180,"40":112},"ops":{"SML":292}},"IT004:STZH:003":{"n":636,"sz":{"20":276,"40":360},"ops":{"SIT":636}}},"tracks":[{"id":"SEGU2858256","exp":false,"term":"IT004","code":"DJPL","call":"002","qc":"QC103","w0":8.75,"w1":17.467,"gate":17.481,"sz":"20","ty":"GE","op":"DJS","pod":"KRINC"},{"id":"PCLU5152119","exp":false,"term":"IT004","code":"CKTR","call":"022","qc":"QC105","w0":8.75,"w1":16.767,"gate":16.981,"sz":"40","ty":"GE","op":"CKL","pod":"KRINC"},{"id":"DYLU5123621","exp":true,"term":"IT004","code":"KSLR","call":"009","qc":"QC103","w0":19.75,"w1":36.0,"gate":8.231,"sz":"40","ty":"GE","op":"KMD","pod":"CNSHA"},{"id":"DYLU2102970","exp":true,"term":"IT004","code":"KSLR","call":"009","qc":"QC103","w0":19.75,"w1":36.0,"gate":8.315,"sz":"20","ty":"GE","op":"KMD","pod":"CNSHA"}],"gate":{"IT001":[27,7,19,1,3,0,2,0,0,0,0,0,2,3,0,2,5,1,1,0,10,1,1,1,3,6,80,24,231,43,448,154,320,207,119,218,121,129,116,104,212,205,120,161,99,127,71,116],"IT004":[0,0,0,0,0,0,0,0,0,0,0,0,13,11,4,15,3,7,0,3,8,7,11,16,37,23,115,29,473,110,435,196,219,233,165,274,108,133,145,137,176,192,129,178,103,140,71,129]},"gate0":-6,"traffic":{"IT001":{"17":{"in":8.3,"out":14.4,"wait":0.0,"yi":12.2,"yo":11.6,"st":"B"},"16":{"in":8.2,"out":13.1,"wait":0.0,"yi":22.4,"yo":26.9,"st":"B"},"15":{"in":8.0,"out":11.7,"wait":0.0,"yi":20.3,"yo":23.0,"st":"B"},"14":{"in":12.6,"out":15.4,"wait":0.0,"yi":22.4,"yo":32.0,"st":"B"},"13":{"in":16.5,"out":22.6,"wait":0.0,"yi":38.5,"yo":46.4,"st":"B"},"12":{"in":16.1,"out":22.3,"wait":0.0,"yi":79.2,"yo":60.0,"st":"B"},"11":{"in":10.5,"out":14.5,"wait":0.0,"yi":104.2,"yo":84.7,"st":"B"},"10":{"in":5.7,"out":8.0,"wait":0.0,"yi":52.5,"yo":54.6,"st":"B"},"9":{"in":3.5,"out":6.0,"wait":0.0,"yi":18.1,"yo":21.0,"st":"B"},"8":{"in":4.8,"out":7.0,"wait":0.0,"yi":5.9,"yo":7.6,"st":"B"},"7":{"in":5.9,"out":7.1,"wait":0.0,"yi":7.0,"yo":16.2,"st":"B"},"6":{"in":5.0,"out":6.1,"wait":0.0,"yi":3.4,"yo":12.2,"st":"B"},"5":{"in":4.6,"out":5.6,"wait":0.0,"yi":3.2,"yo":12.8,"st":"B"},"4":{"in":3.7,"out":4.7,"wait":0.0,"yi":1.2,"yo":5.8,"st":"B"},"3":{"in":2.8,"out":4.0,"wait":0.0,"yi":2.0,"yo":2.8,"st":"B"},"2":{"in":0.1,"out":3.1,"wait":0.0,"yi":0.1,"yo":0.6,"st":"B"},"1":{"in":0.0,"out":3.4,"wait":0.0,"yi":0.1,"yo":0.4,"st":"B"},"0":{"in":5.8,"out":7.0,"wait":0.0,"yi":0.0,"yo":0.4,"st":"B"}},"IT004":{"17":{"in":19.1,"out":22.2,"wait":84.6,"yi":34.0,"yo":50.6,"st":"B"},"16":{"in":20.9,"out":27.1,"wait":138.4,"yi":68.2,"yo":70.1,"st":"B"},"15":{"in":26.7,"out":34.2,"wait":166.3,"yi":79.3,"yo":87.1,"st":"B"},"14":{"in":43.9,"out":43.1,"wait":218.1,"yi":99.2,"yo":119.0,"st":"Y"},"13":{"in":31.0,"out":38.5,"wait":289.6,"yi":142.8,"yo":146.7,"st":"Y"},"12":{"in":27.5,"out":32.2,"wait":283.2,"yi":128.5,"yo":154.7,"st":"B"},"11":{"in":21.5,"out":24.3,"wait":276.8,"yi":136.4,"yo":140.3,"st":"B"},"10":{"in":13.5,"out":17.0,"wait":147.8,"yi":77.5,"yo":70.3,"st":"B"},"9":{"in":6.5,"out":9.6,"wait":74.8,"yi":34.9,"yo":39.9,"st":"B"},"8":{"in":5.2,"out":7.5,"wait":32.5,"yi":14.1,"yo":18.4,"st":"B"},"7":{"in":5.9,"out":5.6,"wait":21.3,"yi":8.8,"yo":12.5,"st":"B"},"6":{"in":3.8,"out":6.0,"wait":25.5,"yi":8.6,"yo":16.9,"st":"B"},"5":{"in":4.7,"out":5.0,"wait":9.1,"yi":0.2,"yo":8.9,"st":"B"},"4":{"in":4.7,"out":5.4,"wait":5.4,"yi":0.3,"yo":5.2,"st":"B"},"3":{"in":0.0,"out":6.3,"wait":2.7,"yi":0.0,"yo":2.7,"st":"B"},"2":{"in":3.0,"out":6.0,"wait":0.8,"yi":0.0,"yo":0.8,"st":"B"},"1":{"in":3.2,"out":3.5,"wait":1.3,"yi":0.3,"yo":0.9,"st":"B"},"0":{"in":5.3,"out":5.6,"wait":0.1,"yi":0.1,"yo":0.1,"st":"B"}}},"src":{"api1":"인천항만공사_인천항 컨테이너 정보 조회 서비스(선석배정·본선작업)","api2":"인천항만공사_아이컨홈페이지 터미널 정보 조회 서비스(양적하·반출입 예정·혼잡도)"}}};
+/* 인천신항 컨테이너 실데이터 트윈
+   실제: 해안선·숲·건물·도로(Overture Maps / OpenStreetMap), 안벽선(해안선에서 읽음),
+         선석 배정과 입출항 시각, 안벽크레인별 본선 작업 시간과 처리 밴 수, 양적하 컨테이너 번호, 반출입 예정 시각, 게이트 혼잡도
+         (인천항만공사 공공데이터, 2026-12-18 17:31 받음).
+   모의: 배 모양, 크레인 한 사이클씩의 동작, 야드트랙터·트럭 동작, 야드 적재량과 컨테이너의 야드 위치. (시각의 함수라 되감을 수 있다) */
+const T = THREE;
+const $ = id => document.getElementById(id);
+const VX = 1.8;                    // 높이 과장
+const TH = 2.6 * VX / 100;         // 컨테이너 한 단 높이(단위: 100 m)
+const CL = .122, CW = .0244;       // 40피트 컨테이너 길이·폭
+const GY = TH;                     // 부두 바닥 높이 (물 = 0)
+const DECK = 5 * TH;               // 배 갑판 높이
+const NY = 3;                      // 크레인 한 대에 붙는 야드트랙터 수
+
+K.init({ cam: [-7, 11, 15], target: [0, 0, -.6], fov: 30, shadow: 24, sunAz: .8, maxD: 80, minD: .6, maxPolar: 1.4 });
+K.camera.near = .15; K.camera.far = 600; K.camera.updateProjectionMatrix();
+K.waveAmp = .004;
+K.t = 10.5; K.speed = 1 / 60;
+const VIEWS = {
+  all: { cam: [-7, 11, 15], target: [0, 0, -.6] },
+  wide: { cam: [-2, 26, 30], target: [0, 0, -1.2] },
+  snct: { cam: [-9, 5.2, 9.5], target: [-3, 0, .4] },
+  hjit: { cam: [-1, 5.2, 9.5], target: [5, 0, .4] },
+  crane: { cam: [-6.5, 1.5, 3.2], target: [-5.5, .25, -.2] },
+};
+
+// ---------- 좌표 ----------
+const [LON0, LAT0] = DATA.origin;
+const KX = 111320 * Math.cos(LAT0 * Math.PI / 180) / 100, KZ = 111320 / 100;
+const P = (lon, lat) => [(lon - LON0) * KX, -(lat - LAT0) * KZ];
+const [BW, BS, BE, BN] = DATA.bbox;
+const [X0, Z1] = P(BW, BS), [X1, Z0] = P(BE, BN);
+const WW = X1 - X0, DD = Z1 - Z0;
+
+// ---------- 터미널 ----------
+// 안벽선은 해안선 자료(37.3418°N, 126.6227~126.6408°E, 1.6 km)에서 읽었다. 두 터미널이 800 m씩 나눠 쓴다고 보고,
+// 서쪽 SNCT · 동쪽 HJIT 배치와 선석 순서(서→동)는 추정이다. 선석 이름(B1~B3, A~C)과 크레인 번호는 API 값 그대로.
+const REAL = DATA.real;
+const QUAYS = [
+  { a: [126.62268, 37.34182], b: [126.64078, 37.34182], side: -1, depth: 5.6, terms: [
+    { k: 'SNCT', code: 'IT001', name: '선광신컨테이너터미널', len: 8, berths: ['B1', 'B2', 'B3'], qcs: ['QC101', 'QC102', 'QC103', 'QC104', 'QC105', 'QC116', 'QC117'], src: '안벽 800 m (보도). 선석·크레인 번호는 인천항만공사 API' },
+    { k: 'HJIT', code: 'IT004', name: '한진인천컨테이너터미널', len: 8, berths: ['A', 'B', 'C'], qcs: ['QC101', 'QC102', 'QC103', 'QC104', 'QC105', 'QC106', 'QC107'], src: '안벽 길이는 SNCT와 같다고 보고 나눔. 선석·크레인 번호는 인천항만공사 API' },
+  ] },
+];
+const TERMS = [];
+for (const q of QUAYS) {
+  const [ax, az] = P(...q.a), [bx, bz] = P(...q.b);
+  const L = Math.hypot(bx - ax, bz - az);
+  const e = [(bx - ax) / L, (bz - az) / L];
+  let n = [-e[1], e[0]]; if (Math.sign(n[1]) !== q.side) n = [-n[0], -n[1]];
+  let u0 = 0;
+  const tot = q.terms.reduce((s, t) => s + t.len, 0), k = L / tot;
+  for (const t of q.terms) {
+    t.ax = ax; t.az = az; t.e = e; t.n = n; t.u0 = u0; t.u1 = u0 + t.len * k; t.depth = q.depth;
+    t.W = (u, v) => [ax + e[0] * u + n[0] * v, az + e[1] * u + n[1] * v];
+    t.yaw = Math.atan2(-e[1], e[0]);
+    t.sg = Math.sign(-n[0] * e[1] + n[1] * e[0]) || 1; // 로컬 +z가 육지 쪽이면 1
+    u0 = t.u1; TERMS.push(t);
+  }
+}
+const inTerm = (x, z) => TERMS.some(t => {
+  const dx = x - t.ax, dz = z - t.az, u = dx * t.e[0] + dz * t.e[1], v = dx * t.n[0] + dz * t.n[1];
+  return u > t.u0 - .2 && u < t.u1 + .2 && v > -.1 && v < t.depth + .3;
+});
+
+// ---------- 공통 재질 ----------
+const PAL = [0x3d6fa8, 0xb0392e, 0x3e7d4a, 0xd9822b, 0x9aa1a6, 0xe6e6e0, 0xd8b13a, 0x2d8c8c, 0x7b4b32, 0x26365e, 0xb0306a, 0x5a8fc8, 0xc2c7cc, 0x8c2a24];
+function contMat() {
+  const m = new T.MeshLambertMaterial({ color: 0xffffff });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uPal = { value: PAL.map(c => new T.Color(c)) };
+    sh.uniforms.uNight = K.uNight;
+    sh.vertexShader = 'varying vec3 vC; varying vec2 vS;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+      vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+      vS = instanceMatrix[3].xz;
+      #else
+      vec3 sc = vec3(1.); vS = vec2(0.);
+      #endif
+      vC = vec3((position.x + .5) * sc.x / ${CL.toFixed(4)}, position.y * sc.y / ${TH.toFixed(5)}, (position.z + .5) * sc.z / ${CW.toFixed(4)});`);
+    sh.fragmentShader = `uniform vec3 uPal[${PAL.length}]; uniform float uNight; varying vec3 vC; varying vec2 vS;
+      float hh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\n` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 cell = floor(vC + 1e-4); vec3 f = fract(vC + 1e-4);
+      vec2 sd = floor(vS * 25. + .5);
+      float h = hh(vec3(cell.x + sd.x * .37, cell.y * 1.7 + sd.y * .53, cell.z));
+      int ix = int(floor(h * ${PAL.length}.0));
+      vec3 c = uPal[0];
+      for (int i = 0; i < ${PAL.length}; i++) if (i == ix) c = uPal[i];
+      float edge = step(f.y, .07) + step(f.z, .08) + step(f.x, .025) + step(.975, f.x);
+      float rib = .93 + .07 * step(.5, fract(vC.x * 14.));
+      diffuseColor.rgb = c * rib * (1. - .32 * min(edge, 1.));`);
+  };
+  return m;
+}
+const CONT = contMat();
+K.timeHooks.push(n => CONT.emissive.setRGB(.16 * n, .13 * n, .09 * n));
+const boxGeo = new T.BoxGeometry(1, 1, 1); boxGeo.translate(0, .5, 0);
+const LAMB = new T.MeshLambertMaterial({ vertexColors: true });
+K.timeHooks.push(n => LAMB.emissive.setRGB(.14 * n, .12 * n, .09 * n));
+
+// 여러 상자를 색과 함께 한 기하로 묶는다 (움직이는 부품용)
+function GB() {
+  const pos = [], nor = [], col = [], c = new T.Color(), m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler();
+  const api = {
+    box(x, y, z, w, h, d, color, rx = 0, ry = 0, rz = 0) {
+      const g = new T.BoxGeometry(w, h, d).toNonIndexed();
+      e.set(rx, ry, rz); q.setFromEuler(e); m4.compose(new T.Vector3(x, y + h / 2, z), q, new T.Vector3(1, 1, 1)); g.applyMatrix4(m4);
+      api.geo(g, color);
+    },
+    geo(g, color) {
+      if (g.index) g = g.toNonIndexed();
+      if (!g.attributes.normal) g.computeVertexNormals();
+      c.set(color);
+      const p = g.attributes.position.array, n = g.attributes.normal.array;
+      for (let i = 0; i < p.length; i += 3) { pos.push(p[i], p[i + 1], p[i + 2]); nor.push(n[i], n[i + 1], n[i + 2]); col.push(c.r, c.g, c.b); }
+    },
+    done() {
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+      g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+      g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+      return g;
+    },
+  };
+  return api;
+}
+function inst(geo, mat, n, shadow = true) {
+  const m = new T.InstancedMesh(geo, mat, n);
+  m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false;
+  K.scene.add(m); return m;
+}
+const M = new T.Matrix4(), Qt = new T.Quaternion(), Eu = new T.Euler(), V1 = new T.Vector3(), V2 = new T.Vector3();
+const ZERO = new T.Matrix4().makeScale(0, 0, 0);
+function setM(mesh, i, x, y, z, yaw, sx = 1, sy = 1, sz = 1, pitch = 0) {
+  Eu.set(0, yaw, pitch, 'YXZ'); Qt.setFromEuler(Eu); V1.set(x, y, z); V2.set(sx, sy, sz);
+  M.compose(V1, Qt, V2); mesh.setMatrixAt(i, M);
+}
+
+// ---------- 땅·바다 ----------
+const shapeOf = ring => {
+  const s = new T.Shape(ring[0].map(([x, z]) => new T.Vector2(x, -z)));
+  for (const h of ring.slice(1)) s.holes.push(new T.Path(h.map(([x, z]) => new T.Vector2(x, -z))));
+  return s;
+};
+
+function build() {
+  K.seed(20261218);
+  const base = -.62;
+  K.box(0, base - .3, 0, WW + .6, .3, DD + .6, 0x3b2b22);
+  K.box(0, base - .42, 0, WW + .8, .12, DD + .8, 0x2c201a);
+  K.box(0, base, 0, WW, .04, DD, 0x2a4f63);
+  K.water({ W: WW, D: DD, y: 0, baseY: base + .04, color: 0x2a6f93, opacity: .85 });
+  for (const ring of DATA.land) {
+    const g = new T.ExtrudeGeometry(shapeOf(ring), { depth: GY - base, bevelEnabled: false, curveSegments: 1 });
+    g.rotateX(-Math.PI / 2); g.translate(0, base, 0);
+    K.put(g, 0xb4ae9b);
+  }
+  for (const t of TERMS) {
+    const pts = [[t.u0, 0], [t.u1, 0], [t.u1, t.depth], [t.u0, t.depth]].map(([u, v]) => t.W(u, v));
+    const s = new T.Shape(pts.map(([x, z]) => new T.Vector2(x, -z)));
+    const g = new T.ShapeGeometry(s); g.rotateX(-Math.PI / 2); g.translate(0, GY + .006, 0);
+    K.put(g, 0x6d7177);
+    const [cx, cz] = t.W((t.u0 + t.u1) / 2, .015);
+    K.box(cx, GY, cz, t.u1 - t.u0, .012, .03, 0xe2c044, t.yaw);
+    for (const v of [.05, .35]) { const [rx, rz] = t.W((t.u0 + t.u1) / 2, v); K.box(rx, GY, rz, t.u1 - t.u0, .011, .008, 0x3a3a3a, t.yaw); }
+    {
+      const pg = new T.ShapeGeometry(s); pg.rotateX(-Math.PI / 2); pg.translate(0, GY + .016, 0);
+      const pm = new T.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false });
+      K.timeHooks.push(n => pm.opacity = .22 * n);
+      const mesh = new T.Mesh(pg, pm); mesh.renderOrder = 4; K.scene.add(mesh);
+    }
+    for (const v of [.55, .75, t.depth - .45]) { const [lx, lz] = t.W((t.u0 + t.u1) / 2, v); K.box(lx, GY + .006, lz, t.u1 - t.u0, .004, .006, 0xdadada, t.yaw); }
+    // 선석 경계 표시
+    t.berths.forEach((b, i) => { if (!i) return; const [x, z] = t.W(t.u0 + (t.u1 - t.u0) * i / t.berths.length, .03); K.box(x, GY + .007, z, .01, .004, .05, 0xffffff, t.yaw); });
+  }
+  // 두 터미널 경계 울타리
+  { const t = TERMS[1], [x, z] = t.W(t.u0, t.depth / 2 + .4); K.box(x, GY, z, .012, .03, t.depth - .8, 0x9aa1a6, t.yaw); }
+  for (const ring of DATA.wood) {
+    const g = new T.ShapeGeometry(shapeOf(ring)); g.rotateX(-Math.PI / 2); g.translate(0, GY + .005, 0);
+    K.put(g, 0x5d8a4a);
+  }
+  for (const r of DATA.road) {
+    for (let i = 0; i < r.p.length - 1; i++) {
+      const [x0, z0] = r.p[i], [x1, z1] = r.p[i + 1];
+      if (inTerm((x0 + x1) / 2, (z0 + z1) / 2)) continue;
+      const L = Math.hypot(x1 - x0, z1 - z0); if (L < .005) continue;
+      K.box((x0 + x1) / 2, GY, (z0 + z1) / 2, L + r.w / 200, r.w > 15 ? .011 : .008, r.w / 100, r.w > 15 ? 0x55585e : 0x6a6d72, Math.atan2(-(z1 - z0), x1 - x0));
+    }
+  }
+  // 인천대교: 물 위로 높게
+  for (const b of DATA.bridge) for (let i = 0; i < b.p.length - 1; i++) {
+    const [x0, z0] = b.p[i], [x1, z1] = b.p[i + 1], L = Math.hypot(x1 - x0, z1 - z0); if (L < .01) continue;
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, yaw = Math.atan2(-(z1 - z0), x1 - x0);
+    K.box(mx, .55, mz, L + .05, .035, .3, 0x8a8d92, yaw);
+    if (i % 2 === 0) K.box(mx, -.6, mz, .06, 1.15, .2, 0x9a9da2, yaw);
+  }
+  for (const b of DATA.bld) {
+    const cx = b.p.reduce((s, p) => s + p[0], 0) / b.p.length, cz = b.p.reduce((s, p) => s + p[1], 0) / b.p.length;
+    if (inTerm(cx, cz)) continue;
+    const s = new T.Shape(b.p.map(([x, z]) => new T.Vector2(x, -z)));
+    const h = b.h * VX / 100;
+    const g = new T.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, GY, 0);
+    const col = b.c === 'apartments' ? 0xe9e2d6 : b.h >= 14 ? K.pick([0xb9c4cc, 0x9fb2c0, 0xc9c2b2, 0x8ea3b5]) : K.pick([0xd8cfc0, 0xc7b9a6, 0xb5aa98]);
+    K.put(g, col, 'solid', .05);
+  }
+  buildPort();
+  buildStars();
+}
+
+// ---------- 항만 장비 ----------
+const BERTHS = [], QCS = [], BLOCKS = [], YTS = [], XTS = [];
+let qcBody, qcBoom, qcTrolley, qcCont, ytBody, ytCont, armg, stacks, hulls = [], cargo, xtBody, xtCont, shipLights, trkCont;
+function seeded(s) { let x = s >>> 0 || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
+// 인천신항에 드는 배 크기 3종 (길이·폭 단위 100 m). 어느 종류로 그릴지는 작업량으로 고른다(추정).
+const SHIPS = [
+  { cls: '2,500~4,000TEU급', L: 2.2, B: .32, rows: 13, tiers: 6, house: .82 },
+  { cls: '1,000~2,500TEU급', L: 1.75, B: .27, rows: 10, tiers: 5, house: .84 },
+  { cls: '1,000TEU급 미만', L: 1.35, B: .22, rows: 8, tiers: 4, house: .86 },
+];
+function hullGeo(s) {
+  const g = GB();
+  const L = s.L, B = s.B, hb = DECK + .2;
+  const sh = new T.Shape();
+  sh.moveTo(-L / 2, -B / 2); sh.lineTo(L / 2 - B * .9, -B / 2); sh.quadraticCurveTo(L / 2, -B * .3, L / 2, 0);
+  sh.quadraticCurveTo(L / 2, B * .3, L / 2 - B * .9, B / 2); sh.lineTo(-L / 2, B / 2); sh.lineTo(-L / 2, -B / 2);
+  const ex = new T.ExtrudeGeometry(sh, { depth: hb, bevelEnabled: false, curveSegments: 6 });
+  ex.rotateX(-Math.PI / 2); ex.translate(0, -.2, 0);
+  g.geo(ex, K.pick([0x1d2733, 0x2a2f3a, 0x15324f, 0x5a1f1f]));
+  g.box(-.01, -.02, 0, L * .94, .03, B * 1.01, 0xa23a2c); // 흘수선
+  // 선실
+  const hx = L / 2 - L * s.house;
+  g.box(hx, DECK, 0, .1, .42 * VX / 1.8, B * .9, 0xf1efe8);
+  g.box(hx, DECK + .41 * VX / 1.8, 0, .13, .03, B * 1.05, 0xf1efe8);
+  g.box(hx - .02, DECK + .435 * VX / 1.8, 0, .04, .035, B * .6, 0x2b2f38);
+  // 굴뚝
+  g.box(-L / 2 + .45, DECK, 0, .1, .2, .1, 0xc9553b);
+  g.box(-L / 2 + .2, DECK, 0, .3, .03, B * .95, 0xe9e5da);
+  return g.done();
+}
+function qcMoveGeo() {
+  const g = GB();
+  g.box(0, 0, 0, .04, .03, .05, 0x2f3540); // 트롤리
+  return g.done();
+}
+function spreaderGeo() {
+  const g = GB();
+  g.box(0, 0, 0, CW * 1.2, .008, CL * 1.05, 0xf0c419);
+  return g.done();
+}
+function boomGeo() { // 바다 쪽 붐: 원점은 힌지, +x 방향(로컬)으로 뻗음 → 배치 때 바다쪽으로 돌림
+  const g = GB();
+  g.box(.33, -.02, -.04, .66, .04, .012, 0xd94a3a);
+  g.box(.33, -.02, .04, .66, .04, .012, 0xd94a3a);
+  for (let i = 0; i < 6; i++) g.box(.06 + i * .12, -.02, 0, .012, .012, .09, 0xd94a3a);
+  return g.done();
+}
+function ytGeo() {
+  const g = GB();
+  g.box(.05, .006, 0, .03, .028, .026, 0xf2c230); // 머리
+  g.box(.05, .034, 0, .026, .004, .022, 0x30343a);
+  g.box(-.025, .006, 0, .13, .008, .024, 0x30343a); // 섀시
+  for (const x of [.05, -.06, .0]) for (const z of [-.012, .012]) g.box(x, 0, z, .012, .01, .004, 0x111111);
+  return g.done();
+}
+function xtGeo() {
+  const g = GB();
+  g.box(.055, .004, 0, .03, .03, .026, 0xe8e8ea);
+  g.box(.065, .02, 0, .012, .012, .027, 0x23303e);
+  g.box(-.03, .006, 0, .13, .007, .024, 0x3a3a3a);
+  return g.done();
+}
+function armgGeo(span) { // 레일식 야드크레인: 로컬 z가 블록 폭
+  const g = GB(), h = 6 * TH + .03, c = 0xdedfe2;
+  for (const z of [-span / 2, span / 2]) { g.box(-.04, 0, z, .012, h, .012, c); g.box(.04, 0, z, .012, h, .012, c); g.box(0, 0, z, .1, .01, .02, 0x50555c); }
+  g.box(0, h, 0, .1, .02, span + .03, 0xf0c419);
+  g.box(0, h + .02, 0, .04, .015, .05, 0x3b4048);
+  return g.done();
+}
+function towerGlow() { const g = GB(); g.box(0, 0, 0, .025, .012, .025, 0xffe7a8); return g.done(); }
+// 안벽크레인 몸체(움직이는 것): 로컬 x = 안벽 방향, 로컬 z = 육지 쪽(sg)
+function qcBodyGeo(sg) {
+  const g = GB(), H = .48 * VX, w = .17, C = 0xcf3e31;
+  for (const du of [-w / 2, w / 2]) for (const v of [.05, .35]) g.box(du, 0, v * sg, .016, H, .016, C);
+  for (const v of [.05, .35]) { g.box(0, H * .45, v * sg, w + .02, .015, .02, C); g.box(0, 0, v * sg, w + .04, .015, .03, 0x3b4048); }
+  for (const du of [-w / 2, w / 2]) g.box(du, H, .2 * sg, .02, .02, .34, C);
+  for (const dz of [-.04, .04]) g.box(dz, H, .3 * sg, .012, .04, .5, 0xd94a3a);
+  g.box(0, H + .04, .48 * sg, .1, .05, .08, 0xeeeeee);
+  for (const du of [-.05, .05]) g.box(du, H, .12 * sg, .014, .2 * VX / 1.8, .014, C);
+  g.box(0, H + .2 * VX / 1.8, .12 * sg, .12, .015, .03, C);
+  return g.done();
+}
+
+function buildPort() {
+  const rnd = seeded(77);
+  for (const t of TERMS) {
+    const bl = (t.u1 - t.u0) / t.berths.length;
+    t.berthList = t.berths.map((code, b) => {
+      const B = { t, code, i: BERTHS.length, u: t.u0 + bl * (b + .5), len: bl, visits: [], name: `${t.k} ${code}선석` };
+      BERTHS.push(B); return B;
+    });
+    t.qcList = t.qcs.map((id, q) => {
+      const Q = { t, id, q, i: QCS.length, H: .48 * VX, home: t.u0 + .5 + (t.u1 - t.u0 - 1) * q / (t.qcs.length - 1) };
+      Q.cu = Q.home; QCS.push(Q); return Q;
+    });
+    // 야드 블록 (안벽과 직각인 자동화 블록으로 단순화)
+    const ROWS = 7, span = ROWS * CW + .03, pitch = span + .12;
+    const v0 = 1.05, v1 = t.depth - .65, nb = Math.floor((v1 - v0) / (CL + .01));
+    t.blocks = [];
+    for (let u = t.u0 + .25; u + span / 2 < t.u1 - .15; u += pitch) {
+      const Bk = { t, u, v0, v1, nb, rows: ROWS, span, i: BLOCKS.length, fill: .45 + rnd() * .35, seed: rnd() * 100 };
+      Bk.name = `${t.k} ${String.fromCharCode(65 + (t.blocks.length % 26))}블록`;
+      BLOCKS.push(Bk); t.blocks.push(Bk);
+    }
+    for (let u = t.u0 + .5; u < t.u1; u += 1.6) for (const v of [.9, t.depth * .55, t.depth - .4]) {
+      const [x, z] = t.W(u, v); K.box(x, GY, z, .014, .55 * VX / 1.8, .014, 0x8d9299);
+      K.box(x, GY + .55 * VX / 1.8, z, .08, .02, .05, 0xffe7a8, t.yaw, 'glow');
+    }
+    const [gx, gz] = t.W((t.u0 + t.u1) / 2, t.depth - .2);
+    K.box(gx, GY, gz, .9, .1, .12, 0xe0e3e6, t.yaw);
+    for (let i = 0; i < 6; i++) { const [x, z] = t.W((t.u0 + t.u1) / 2 - .4 + i * .16, t.depth - .2); K.box(x, GY + .1, z, .05, .012, .14, 0x8fc3ff, t.yaw); }
+    const [ox, oz] = t.W(t.u0 + .35, t.depth - .25);
+    K.box(ox, GY, oz, .35, .16 * VX, .2, 0xdfe6ec, t.yaw); K.box(ox, GY + .16 * VX, oz, .36, .01, .21, 0x7f8c99, t.yaw);
+    { const [x, z] = t.W(t.u1 - .5, t.depth - .25); K.box(x, GY, z, .5, .07, .25, 0xb7c3cc, t.yaw); }
+  }
+  assignReal();
+  const stackList = [];
+  for (const Bk of BLOCKS) {
+    const t = Bk.t, r = seeded(Bk.i * 31 + 7);
+    Bk.slots = [];
+    for (let b = 0; b < Bk.nb; b++) for (let w = 0; w < Bk.rows; w++) {
+      const v = Bk.v0 + (b + .5) * (CL + .01), du = (w - (Bk.rows - 1) / 2) * CW;
+      const edge = Math.min(b, Bk.nb - 1 - b) < 2 ? .5 : 1;
+      const h = r() < Bk.fill * edge ? 1 + Math.floor(r() * 5) : 0;
+      if (h) stackList.push({ t, u: Bk.u + du, v, h });
+      Bk.slots.push({ b, w, u: Bk.u + du, v, h });
+    }
+  }
+  stacks = inst(boxGeo, CONT, stackList.length);
+  stackList.forEach((s, i) => { const [x, z] = s.t.W(s.u, s.v); setM(stacks, i, x, GY, z, s.t.yaw + Math.PI / 2, CL, s.h * TH, CW * .97); });
+  stacks.instanceMatrix.needsUpdate = true;
+  qcBody = inst(qcBodyGeo(TERMS[0].sg), LAMB, QCS.length);
+  qcBoom = inst(boomGeo(), LAMB, QCS.length);
+  qcTrolley = inst(qcMoveGeo(), LAMB, QCS.length);
+  qcTrolley.sp = inst(spreaderGeo(), LAMB, QCS.length);
+  const cab = new T.BoxGeometry(1, 1, 1); cab.translate(0, -.5, 0);
+  qcTrolley.cab = inst(cab, new T.MeshLambertMaterial({ color: 0x222831 }), QCS.length * 2, false);
+  qcTrolley.lamp = inst(towerGlow(), K.mats.glow, QCS.length, false);
+  qcCont = inst(boxGeo, CONT, QCS.length);
+  for (const Q of QCS) for (let j = 0; j < NY; j++) YTS.push({ Q, j, i: YTS.length });
+  ytBody = inst(ytGeo(), LAMB, YTS.length);
+  ytCont = inst(boxGeo, CONT, YTS.length);
+  armg = inst(armgGeo(BLOCKS[0].span), LAMB, BLOCKS.length * 2);
+  let maxBays = 0;
+  SHIPS.forEach((s, k) => { s.k = k; s.bays = Math.floor((s.L * .82 - .5) / (CL + .006)); maxBays = Math.max(maxBays, s.bays); hulls.push(inst(hullGeo(s), LAMB, BERTHS.length * 2)); });
+  cargo = inst(boxGeo, CONT, BERTHS.length * 2 * maxBays);
+  cargo.maxBays = maxBays;
+  shipLights = inst(towerGlow(), K.mats.glow, BERTHS.length * 4, false);
+  for (const t of TERMS) for (let k = 0; k < 10; k++) XTS.push({ t, k, i: XTS.length, seed: rnd() });
+  xtBody = inst(xtGeo(), LAMB, XTS.length + 2);
+  xtCont = inst(boxGeo, CONT, XTS.length + 2);
+  const tm = new T.MeshBasicMaterial({ color: 0xffd34d });
+  trkCont = new T.Mesh(boxGeo, tm); trkCont.scale.set(CL, TH, CW); K.scene.add(trkCont);
+  prepTracks();
+}
+
+// ---------- 실제 선석 배정·본선 작업 → 일정 ----------
+// 시각 기준: 2026-12-18 00:00 (KST). t=0~24 가 그날 하루.
+const NAMES = {};
+for (const v of REAL.visits) if (v.name) NAMES[v.code] = v.name;
+for (const w of REAL.qcw) NAMES[w.code] = NAMES[w.code] || w.name;
+const shipName = v => v.name || NAMES[v.code] || `${v.code} (이름 미확정)`;
+function assignReal() {
+  for (const r of REAL.visits) {
+    const t = TERMS.find(t => t.code === r.term), B = t && t.berthList.find(b => b.code === r.berth);
+    if (!B) continue;
+    const recs = REAL.qcw.filter(w => w.term === r.term && w.code === r.code && w.call === r.call);
+    const box = REAL.box[`${r.term}:${r.code}:${r.call}`];
+    const work = Math.max(recs.reduce((s, w) => s + Math.max(w.dis + w.lod, w.disP + w.lodP), 0), box ? box.n : 0);
+    let h = 0; for (const ch of r.code) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const v = { ...r, B, s: work >= 700 ? 0 : work >= 300 ? 1 : 2, dir: h & 1 ? 1 : -1, id: B.visits.length, recs, box, work, nm: shipName(r) };
+    v.disT = recs.reduce((s, w) => s + (w.open ? w.disP : w.dis), 0); v.lodT = recs.reduce((s, w) => s + (w.open ? w.lodP : w.lod), 0);
+    B.visits.push(v);
+  }
+  // 크레인별 작업 기록
+  for (const Q of QCS) {
+    Q.recs = REAL.qcw.filter(w => w.term === Q.t.code && w.qc === Q.id).map(w => {
+      const v = BERTHS.filter(B => B.t === Q.t).flatMap(B => B.visits).find(v => v.code === w.code && v.call === w.call);
+      const M = w.open ? w.disP + w.lodP : w.dis + w.lod, nd = w.open ? w.disP : w.dis;
+      const per = Math.min(1 / 12, Math.max(1 / 40, (w.t1 - w.t0) / Math.max(1, M)));
+      return { ...w, v, M, nd, per };
+    }).filter(r => r.v).sort((a, b) => a.t0 - b.t0);
+  }
+  // 같은 배를 맡은 크레인들의 줄 세우기(번호 순)
+  for (const B of BERTHS) for (const v of B.visits) {
+    const qs = QCS.filter(Q => Q.recs.some(r => r.v === v)).sort((a, b) => a.q - b.q);
+    v.qcIds = qs.map(Q => Q.id); qs.forEach((Q, k) => { (Q.slot || (Q.slot = new Map())).set(v, [k, qs.length]); });
+  }
+}
+const visitsAt = (B, t) => B.visits.filter(v => t >= v.arr - .9 && t <= v.dep + .9);
+const ENTRY = [P(126.600, 37.3245), P(126.612, 37.3315), P(126.621, 37.3365)];
+function berthPose(B, v) {
+  const s = SHIPS[v.s], t = B.t;
+  const [x, z] = t.W(B.u, -(s.B / 2 + .045));
+  return { x, z, yaw: t.yaw + (v.dir > 0 ? 0 : Math.PI) };
+}
+const curves = new Map();
+function pathFor(B, v) {
+  const key = B.i * 100 + v.id; if (curves.has(key)) return curves.get(key);
+  const t = B.t, bp = berthPose(B, v), s = SHIPS[v.s];
+  const [ax, az] = t.W(B.u - v.dir * s.L * .9, -1.6), [cx, cz] = t.W(B.u, -.9);
+  const pts = [...ENTRY.map(([x, z]) => new T.Vector3(x, 0, z)), new T.Vector3(ax, 0, az), new T.Vector3(cx, 0, cz), new T.Vector3(bp.x, 0, bp.z)];
+  const c = new T.CatmullRomCurve3(pts, false, 'centripetal', .5);
+  curves.set(key, c); return c;
+}
+const angLerp = (a, b, f) => { let d = ((b - a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; return a + d * f; };
+function shipPose(B, v, t) {
+  const bp = berthPose(B, v);
+  if (t >= v.arr && t <= v.dep) return { ...bp, state: 'docked' };
+  const c = pathFor(B, v);
+  const f = t < v.arr ? K.smooth(0, 1, (t - (v.arr - .9)) / .9) : 1 - K.smooth(0, 1, (t - v.dep) / .9);
+  const p = c.getPointAt(f), tg = c.getTangentAt(Math.min(.999, Math.max(.001, f)));
+  let yaw = Math.atan2(-tg.z, tg.x); if (t > v.dep) yaw += Math.PI;
+  yaw = angLerp(yaw, bp.yaw, K.smooth(.72, 1, f));
+  return { x: p.x, z: p.z, yaw, state: t < v.arr ? 'arriving' : 'leaving' };
+}
+function shipLocal(B, v, pose, bay, tier) {
+  const s = SHIPS[v.s];
+  const lx = -s.L / 2 + .62 + bay * (CL + .006) + CL / 2;
+  const cs = Math.cos(pose.yaw), sn = Math.sin(pose.yaw);
+  return [pose.x + cs * lx, DECK + tier * TH, pose.z - sn * lx];
+}
+// 크레인이 그 시각에 맡은 기록 (실제 작업 시작·끝)
+const recAt = (Q, t) => Q.recs.find(r => t >= r.t0 && t <= r.t1 && t >= r.v.arr && t <= r.v.dep);
+// 배 위 크레인 자리: 같은 배를 맡은 크레인을 번호 순으로 배 길이에 고르게
+function workU(Q, r) {
+  const v = r.v, s = SHIPS[v.s], [k, n] = Q.slot.get(v);
+  return v.B.u + (n > 1 ? (k / (n - 1) - .5) * s.L * .62 : 0) * 1;
+}
+// 크레인 위치: 작업 중이면 그 배, 다음 작업 40분 전부터 옮겨 가고, 그 밖에는 마지막 자리에 선다
+function qcU(Q, t) {
+  const r = recAt(Q, t); if (r) return workU(Q, r);
+  const prev = [...Q.recs].reverse().find(r => r.t1 < t), next = Q.recs.find(r => r.t0 > t);
+  const from = prev ? workU(Q, prev) : Q.home;
+  if (next && next.t0 - t < .67) return K.lerp(from, workU(Q, next), K.smooth(0, 1, 1 - (next.t0 - t) / .67));
+  return from;
+}
+// 한 사이클 동작: 처음 nd번은 양하, 나머지는 적하. 사이클 길이 = 작업 시간 ÷ 실제 처리 밴 수
+function qcState(Q, t) {
+  const H = GY + Q.H, r = recAt(Q, t);
+  if (!r) return { idle: true, tv: .3, sy: H - .05, has: false, boom: 1.25 };
+  const n = (t - r.t0) / r.per, c = Math.floor(n), ph = n - c;
+  if (c >= r.M) return { idle: true, tv: .3, sy: H - .05, has: false, boom: 0, done: true, r };
+  const load = c >= r.nd, p = load ? 1 - ph : ph, s = SHIPS[r.v.s];
+  const shipV = -(s.B / 2 + .045) + (((c * 7 + Q.q * 3) % s.rows) - s.rows / 2 + .5) * CW;
+  const shipY = DECK + (s.tiers - (c % 3)) * TH, ytY = GY + .03 + TH, top = H - .06;
+  const L = K.lerp, sm = K.smooth;
+  let tv, sy, has;
+  if (p < .12) { tv = shipV; sy = L(top, shipY, sm(0, .12, p)); has = false; }
+  else if (p < .25) { tv = shipV; sy = L(shipY, top, sm(.12, .25, p)); has = true; }
+  else if (p < .5) { tv = L(shipV, .2, sm(.25, .5, p)); sy = top; has = true; }
+  else if (p < .62) { tv = .2; sy = L(top, ytY, sm(.5, .62, p)); has = true; }
+  else if (p < .72) { tv = .2; sy = L(ytY, top, sm(.62, .72, p)); has = false; }
+  else { tv = L(.2, shipV, sm(.72, 1, p)); sy = top; has = false; }
+  return { idle: false, tv, sy, has, boom: 0, r, c, load };
+}
+// 지금까지 크레인들이 처리한 밴 수(실적 수를 작업 시간에 고르게 나눔)
+function movesDone(t, from = 0) {
+  let m = 0;
+  for (const Q of QCS) for (const r of Q.recs) { const a = Math.max(r.t0, from), b = Math.min(r.t1, t); if (b > a) m += Math.min(r.M, (b - r.t0) / r.per) - Math.min(r.M, Math.max(0, (a - r.t0) / r.per)); }
+  return m;
+}
+function shipProgress(v, t) {
+  let d = 0, l = 0;
+  for (const Q of QCS) for (const r of Q.recs) if (r.v === v && t > r.t0) { const c = Math.min(r.M, (Math.min(t, r.t1) - r.t0) / r.per); d += Math.min(c, r.nd); l += Math.max(0, c - r.nd); }
+  return { fd: v.disT ? Math.min(1, d / v.disT) : 0, fl: v.lodT ? Math.min(1, l / v.lodT) : 0, d, l };
+}
+// 야드트랙터: 크레인 아래 → 가까운 블록 → 다시 크레인
+function mkPath(t, arr) { const pts = arr.map(([u, v]) => t.W(u, v)); const seg = []; let L = 0; for (let i = 0; i < pts.length - 1; i++) { const l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); seg.push({ a: pts[i], b: pts[i + 1], l, s: L }); L += l; } return { seg, L }; }
+function blockNear(t, u, j) {
+  let bi = 0, best = 1e9; t.blocks.forEach((b, k) => { const d = Math.abs(b.u - u); if (d < best) { best = d; bi = k; } });
+  return t.blocks[Math.min(t.blocks.length - 1, Math.max(0, bi + j - 1))];
+}
+function ytPath(Y, u) {
+  if (Y.path && Math.abs(Y.pu - u) < .01) return Y.path;
+  const t = Y.Q.t, Bk = blockNear(t, u, Y.j);
+  Y.block = Bk; Y.pu = u;
+  Y.path = {
+    go: mkPath(t, [[u, .2], [u + .1, .55], [Bk.u - .1, .55], [Bk.u - .05, .95], [Bk.u, Bk.v0 - .08]]),
+    back: mkPath(t, [[Bk.u, Bk.v0 - .08], [Bk.u + .08, .9], [Bk.u + .12, .75], [u - .12, .75], [u - .1, .3], [u, .2]]),
+  };
+  return Y.path;
+}
+function along(p, f) {
+  const d = f * p.L; let s = p.seg[p.seg.length - 1];
+  for (const g of p.seg) if (d <= g.s + g.l) { s = g; break; }
+  const k = s.l ? (d - s.s) / s.l : 0;
+  return { x: s.a[0] + (s.b[0] - s.a[0]) * k, z: s.a[1] + (s.b[1] - s.a[1]) * k, yaw: Math.atan2(-(s.b[1] - s.a[1]), s.b[0] - s.a[0]) };
+}
+function ytState(Y, t, u) {
+  const Q = Y.Q, r = recAt(Q, t), p = ytPath(Y, u);
+  if (!r || (t - r.t0) / r.per >= r.M) { const [x, z] = Q.t.W(u - .06 + Y.j * .06, .62); return { x, z, yaw: Q.t.yaw + Math.PI / 2, has: false, idle: true }; }
+  const n = (t - r.t0) / r.per - .56 - Y.j, loop = n / NY, k = Math.floor(loop), f = loop - k;
+  const load = k * NY + Y.j >= r.nd;
+  let pos;
+  if (f < .05) pos = along(p.go, 0);
+  else if (f < .45) pos = along(p.go, K.smooth(.05, .45, f));
+  else if (f < .6) pos = along(p.go, 1);
+  else if (f < .97) pos = along(p.back, K.smooth(.6, .97, f));
+  else pos = along(p.back, 1);
+  return { ...pos, has: load ? (f >= .55) : (f > .02 && f < .52) };
+}
+// 게이트 트럭: 그 시간대 반출입 예정 건수(실제)만큼 트럭 수를 늘린다
+function gateCount(t, code) {
+  const g = REAL.gate[code]; if (!g) return null;
+  const h = Math.floor(t) - REAL.gate0; if (h < 0 || h >= 24) return null;
+  return { in: g[h * 2], out: g[h * 2 + 1], h: Math.floor(t) };
+}
+function xtState(X, t) {
+  const tt = X.t, Bk = tt.blocks[(X.k * 5 + 3) % tt.blocks.length];
+  const gc = gateCount(t, tt.code), n = gc ? Math.max(1, Math.min(10, Math.round((gc.in + gc.out) / 30))) : 3;
+  const per = .45 + X.seed * .3, f = ((t / per + X.seed * 7) % 1 + 1) % 1;
+  const g = [tt.W((tt.u0 + tt.u1) / 2 + (X.k - 5) * .08, tt.depth + .25), tt.W((tt.u0 + tt.u1) / 2 + (X.k - 5) * .08, tt.depth - .2), tt.W(Bk.u, tt.depth - .45), tt.W(Bk.u, Bk.v1 + .1)];
+  const path = X.path || (X.path = (() => { const seg = []; let L = 0; const arr = [...g, ...g.slice(0, -1).reverse()]; for (let i = 0; i < arr.length - 1; i++) { const l = Math.hypot(arr[i + 1][0] - arr[i][0], arr[i + 1][1] - arr[i][1]); seg.push({ a: arr[i], b: arr[i + 1], l, s: L }); L += l; } return { seg, L }; })());
+  return { ...along(path, f), has: f < .48 ? X.k % 2 === 0 : X.k % 2 === 1, vis: X.k < n && f > .03 && f < .97 };
+}
+
+// ---------- 컨테이너 추적 (번호·배·크레인·작업 시간대·반출입 예정 시각은 실제) ----------
+const TRACKS = [];
+const KIND = { '20': '20ft', '40': '40ft', '4H': '40ft 하이큐브', '45': '45ft' };
+const TY = { GP: '일반', GE: '일반', RF: '냉동', RE: '냉동', TK: '탱크', FR: '플랫랙', OT: '오픈탑' };
+function prepTracks() {
+  for (const c of REAL.tracks) {
+    const t = TERMS.find(t => t.code === c.term), Q = t && t.qcList.find(Q => Q.id === c.qc);
+    const v = t && t.berthList.flatMap(B => B.visits).find(v => v.code === c.code && v.call === c.call);
+    if (!Q || !v) continue;
+    let h = 0; for (const ch of c.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const r = Q.recs.find(r => r.v === v) || { per: 1 / 25 };
+    const tr = { ...c, t, Q, v, B: v.B, Y: YTS[Q.i * NY], kind: `${KIND[c.sz] || c.sz} ${TY[c.ty] || c.ty}`, per: r.per };
+    const w1 = Math.min(c.w1, v.dep - .4);
+    if (!c.exp) { tr.tPick = c.w0 + (.1 + .6 * (h % 1000) / 1000) * (Math.min(w1, c.gate - .6) - c.w0); tr.tYard = tr.tPick + .3; }
+    else { const lo = Math.max(c.w0, v.arr), hi = Math.max(lo + .3, Math.min(w1, 23.5)); tr.tPick = lo + (.1 + .8 * (h % 1000) / 1000) * (hi - lo); tr.tYard = tr.tPick - .3; }
+    tr.tDrop = tr.tPick + r.per;
+    const Bk = blockNear(t, (Q.home + v.B.u) / 2, h % 3), sl = Bk.slots.filter(s => s.h > 0 && s.b > Bk.nb * .2);
+    tr.slot = { Bk, s: sl[h % sl.length] };
+    TRACKS.push(tr);
+  }
+}
+const hm0 = h => { let m = Math.round(h * 60); m = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const hm = h => (h < 0 ? '17일 ' : h >= 24 ? '19일 ' : '') + hm0(h);
+function trackPos(tr, t) {
+  const { B, v, Q, t: t0 } = tr, s = SHIPS[v.s];
+  const slotPos = () => { const [x, z] = t0.W(tr.slot.s.u, tr.slot.s.v); return [x, GY + (tr.slot.s.h + .02) * TH, z]; };
+  const gatePos = f => { const a = t0.W(tr.slot.Bk.u, tr.slot.Bk.v1 + .1), g = t0.W((t0.u0 + t0.u1) / 2, t0.depth + .35); return [K.lerp(a[0], g[0], f), GY + .02, K.lerp(a[1], g[1], f)]; };
+  const u = Q.cu, bay = Math.max(0, Math.min(s.bays - 1, Math.round((u - B.u + s.L / 2 - .62) / (CL + .006))));
+  const onShip = () => shipLocal(B, v, shipPose(B, v, t), bay, s.tiers + .1);
+  const crane = f => { const sv = -(s.B / 2 + .045), H = GY + Q.H - .06; const tv = K.lerp(sv, .2, K.smooth(.2, .55, f)); const y = f < .2 ? K.lerp(DECK + s.tiers * TH, H, f / .2) : f < .55 ? H : K.lerp(H, GY + TH, (f - .55) / .45); const [x, z] = t0.W(u, tv); return [x, y - TH, z]; };
+  const yt = f => { const p = ytPath(tr.Y, u); const a = along(p.go, f); return [a.x, GY + .03, a.z]; };
+  const steps = tr.exp
+    ? [['반입 예정 시각 (게이트)', tr.gate, 'r'], ['야드 장치', tr.gate + .25, 's'], ['야드트랙터로 안벽 이동', tr.tYard, 's'], [`${Q.id} 선적`, tr.tPick, 'p'], [`${v.nm} 출항`, v.dep, 'r']]
+    : [[`${v.nm} 접안`, v.arr, 'r'], [`${Q.id} 양하`, tr.tPick, 'p'], ['야드트랙터로 이동', tr.tDrop, 's'], ['야드 장치', tr.tYard, 's'], ['반출 예정 시각 (게이트)', tr.gate, 'r']];
+  let p = null, st, k;
+  if (!tr.exp) {
+    if (t < v.arr - .9) { st = '바다 위 · 입항 전'; k = 0; }
+    else if (t < tr.tPick) { p = onShip(); st = t < v.arr ? '입항 중 · 배에 실려 있음' : '선상 · 양하 대기'; k = 0; }
+    else if (t < tr.tDrop) { p = crane((t - tr.tPick) / (tr.tDrop - tr.tPick)); st = `${Q.id}가 내리는 중`; k = 1; }
+    else if (t < tr.tYard) { p = yt((t - tr.tDrop) / (tr.tYard - tr.tDrop)); st = '야드트랙터로 이동 중'; k = 2; }
+    else if (t < tr.gate) { p = slotPos(); st = `야드 장치 중 · ${tr.slot.Bk.name}`; k = 3; }
+    else if (t < tr.gate + .25) { p = gatePos((t - tr.gate) / .25); st = '외부 트럭으로 반출 중'; k = 4; }
+    else { st = '반출 · 터미널 밖'; k = 5; }
+  } else {
+    if (t < tr.gate) { st = '반입 전 · 내륙'; k = 0; }
+    else if (t < tr.gate + .25) { p = gatePos(1 - (t - tr.gate) / .25); st = '외부 트럭으로 반입 중'; k = 0; }
+    else if (t < tr.tYard) { p = slotPos(); st = `야드 장치 중 · 선적 대기 · ${tr.slot.Bk.name}`; k = 1; }
+    else if (t < tr.tPick) { p = yt(1 - (t - tr.tYard) / (tr.tPick - tr.tYard)); st = '야드트랙터로 안벽 이동 중'; k = 2; }
+    else if (t < tr.tDrop) { p = crane(1 - (t - tr.tPick) / (tr.tDrop - tr.tPick)); st = `${Q.id}가 싣는 중`; k = 3; }
+    else if (t <= v.dep + .9) { p = onShip(); st = t <= v.dep ? '선적 완료 · 출항 대기' : '출항 중'; k = 4; }
+    else { st = `항해 중 · ${tr.pod}로`; k = 5; }
+  }
+  return { p, st, k, steps };
+}
+
+// ---------- 그리기 갱신 ----------
+let trkSel = 0, follow = false, labels = true;
+const pins = [];
+let trkPin, beacon;
+function addPins() {
+  for (const t of TERMS) {
+    const [x, z] = t.W((t.u0 + t.u1) / 2, t.depth * .6);
+    const el = document.createElement('div'); el.className = 'pin';
+    el.innerHTML = `<b>${t.k}</b>${t.name}`;
+    document.body.appendChild(el); pins.push({ el, v: new T.Vector3(x, .5, z) });
+  }
+  for (const B of BERTHS) { B.pins = [0, 1].map(() => { const el = document.createElement('div'); el.className = 'pin ship'; document.body.appendChild(el); return el; }); B.pv = new T.Vector3(); }
+  trkPin = document.createElement('div'); trkPin.className = 'pin trk'; document.body.appendChild(trkPin);
+  const g = new T.CylinderGeometry(.03, .03, 1, 10, 1, true); g.translate(0, .5, 0);
+  beacon = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: .75, depthWrite: false }));
+  beacon.renderOrder = 5; K.scene.add(beacon);
+  const rg = new T.RingGeometry(.05, .075, 24); rg.rotateX(-Math.PI / 2);
+  beacon.ring = new T.Mesh(rg, new T.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: .9, depthWrite: false, side: T.DoubleSide }));
+  K.scene.add(beacon.ring);
+}
+const pv = new T.Vector3();
+function place(el, v, show) {
+  pv.copy(v).project(K.camera);
+  const vis = show && pv.z < 1 && Math.abs(pv.x) < 1.05 && Math.abs(pv.y) < 1.05;
+  el.style.display = vis ? '' : 'none';
+  if (vis) el.style.transform = `translate(${(pv.x * .5 + .5) * innerWidth}px, ${(-pv.y * .5 + .5) * innerHeight}px) translate(-50%, -100%) translateY(-6px)`;
+}
+let lastUI = -1;
+function update(t) {
+  const cnt = SHIPS.map(() => 0);
+  let docked = 0, working = 0;
+  for (const B of BERTHS) {
+    const vs = visitsAt(B, t);
+    for (let slot = 0; slot < 2; slot++) {
+      const v = vs[slot], base = (B.i * 2 + slot) * cargo.maxBays;
+      if (!v) { for (let k = 0; k < cargo.maxBays; k++) cargo.setMatrixAt(base + k, ZERO); for (const j of [0, 1]) shipLights.setMatrixAt((B.i * 2 + slot) * 2 + j, ZERO); B.pins[slot].style.display = 'none'; continue; }
+      const s = SHIPS[v.s], pose = shipPose(B, v, t);
+      if (pose.state === 'docked') docked++;
+      setM(hulls[v.s], cnt[v.s]++, pose.x, 0, pose.z, pose.yaw);
+      const pr = shipProgress(v, t), r = seeded(B.i * 97 + v.id * 13);
+      const hx = s.L / 2 - s.L * s.house;
+      for (let k = 0; k < cargo.maxBays; k++) {
+        const idx = base + k, lxk = -s.L / 2 + .62 + k * (CL + .006) + CL / 2;
+        if (k >= s.bays || Math.abs(lxk - hx) < .1) { cargo.setMatrixAt(idx, ZERO); r(); continue; }
+        const h0 = Math.max(1, s.tiers - Math.floor(r() * 3));
+        let h = pose.state === 'arriving' ? h0 : Math.max(1, Math.round(h0 * (1 - pr.fd)));
+        if (pr.fl > 0) h = Math.max(h, Math.round(s.tiers * pr.fl * (.8 + .4 * ((k * 7) % 5) / 5)));
+        const [x, y, z] = shipLocal(B, v, pose, k, 0);
+        setM(cargo, idx, x, y, z, pose.yaw, CL, Math.max(1, Math.min(s.tiers, h)) * TH, s.rows * CW);
+      }
+      const cs = Math.cos(pose.yaw), sn = Math.sin(pose.yaw), li = (B.i * 2 + slot) * 2;
+      setM(shipLights, li, pose.x + cs * hx, DECK + .46 * VX / 1.8, pose.z - sn * hx, 0);
+      setM(shipLights, li + 1, pose.x + cs * (s.L / 2 - .05), DECK + .02, pose.z - sn * (s.L / 2 - .05), 0);
+      const el = B.pins[slot];
+      if (el.v !== v) { el.v = v; el.innerHTML = `${v.nm}<br><small>${B.name}${v.atb ? '' : ' · 예정'}</small>`; }
+      place(el, B.pv.set(pose.x, .55, pose.z), labels && K.camera.position.distanceTo(B.pv) < 22);
+    }
+  }
+  hulls.forEach((h, k) => { h.count = cnt[k]; h.instanceMatrix.needsUpdate = true; });
+  cargo.instanceMatrix.needsUpdate = true; shipLights.instanceMatrix.needsUpdate = true;
+  // 크레인끼리 겹치지 않게: 위치 순으로 줄 세워 28 m 이상 띄운다 (쉬는 크레인이 비켜 선다)
+  for (const tt of TERMS) {
+    const qs = tt.qcList.map(Q => { Q.cu = qcU(Q, t); Q.busy = !!recAt(Q, t); return Q; }).sort((a, b) => a.cu - b.cu || a.q - b.q), G = .28;
+    for (let i = 1; i < qs.length; i++) if (qs[i].cu < qs[i - 1].cu + G) { if (qs[i - 1].busy && !qs[i].busy || !qs[i - 1].busy === !qs[i].busy) qs[i].cu = qs[i - 1].cu + G; else { qs[i - 1].cu = qs[i].cu - G; for (let j = i - 1; j > 0; j--) if (qs[j].cu < qs[j - 1].cu + G) qs[j - 1].cu = qs[j].cu - G; } }
+    const hi = tt.u1 - .2, lo = tt.u0 + .2;
+    for (let i = qs.length - 1; i >= 0; i--) qs[i].cu = Math.min(qs[i].cu, i === qs.length - 1 ? hi : qs[i + 1].cu - G);
+    for (let i = 0; i < qs.length; i++) qs[i].cu = Math.max(qs[i].cu, i ? qs[i - 1].cu + G : lo);
+  }
+  for (const Q of QCS) {
+    const s = qcState(Q, t), t0 = Q.t, H = GY + Q.H, u = Q.cu;
+    if (!s.idle) working++;
+    const [bx, bz] = t0.W(u, 0);
+    setM(qcBody, Q.i, bx, GY, bz, t0.yaw);
+    const [hx, hz] = t0.W(u, .05);
+    const yawSea = Math.atan2(t0.n[1], -t0.n[0]);
+    setM(qcBoom, Q.i, hx, H + .04, hz, yawSea, 1, 1, 1, s.boom);
+    const [tx, tz] = t0.W(u, s.tv);
+    const ty = s.idle ? H + .02 : H - .01;
+    setM(qcTrolley, Q.i, tx, ty, tz, t0.yaw);
+    setM(qcTrolley.sp, Q.i, tx, s.sy, tz, t0.yaw + Math.PI / 2);
+    const [lx, lz] = t0.W(u, .12);
+    if (s.idle) qcTrolley.lamp.setMatrixAt(Q.i, ZERO); else setM(qcTrolley.lamp, Q.i, lx, H + .2 * VX / 1.8 + .016, lz, t0.yaw);
+    const cabL = Math.max(.001, ty - s.sy - .01);
+    for (const k of [0, 1]) { const [cx, cz] = t0.W(u + (k ? .015 : -.015), s.tv); setM(qcTrolley.cab, Q.i * 2 + k, cx, ty, cz, 0, .003, cabL, .003); }
+    if (s.has) setM(qcCont, Q.i, tx, s.sy - TH, tz, t0.yaw + Math.PI / 2, CL, TH, CW); else qcCont.setMatrixAt(Q.i, ZERO);
+  }
+  [qcBody, qcBoom, qcTrolley, qcTrolley.sp, qcTrolley.cab, qcTrolley.lamp, qcCont].forEach(m => m.instanceMatrix.needsUpdate = true);
+  for (const Y of YTS) {
+    const s = ytState(Y, t, Y.Q.cu);
+    setM(ytBody, Y.i, s.x, GY + .006, s.z, s.yaw);
+    if (s.has) setM(ytCont, Y.i, s.x - Math.cos(s.yaw) * .025, GY + .028, s.z + Math.sin(s.yaw) * .025, s.yaw, CL, TH, CW); else ytCont.setMatrixAt(Y.i, ZERO);
+  }
+  ytBody.instanceMatrix.needsUpdate = ytCont.instanceMatrix.needsUpdate = true;
+  for (const Bk of BLOCKS) {
+    const t0 = Bk.t, L = Bk.v1 - Bk.v0;
+    for (const k of [0, 1]) {
+      const f = .5 + .5 * Math.sin(t * (9 + k * 3) + Bk.seed * (k + 1));
+      const v = k ? Bk.v1 - .1 - f * L * .45 : Bk.v0 + .1 + f * L * .45;
+      const [x, z] = t0.W(Bk.u, v);
+      setM(armg, Bk.i * 2 + k, x, GY, z, t0.yaw + Math.PI / 2);
+    }
+  }
+  armg.instanceMatrix.needsUpdate = true;
+  XTS.forEach((X, xi) => {
+    const s = xtState(X, t);
+    if (!s.vis) { xtBody.setMatrixAt(xi, ZERO); xtCont.setMatrixAt(xi, ZERO); return; }
+    setM(xtBody, xi, s.x, GY + .006, s.z, s.yaw);
+    if (s.has) setM(xtCont, xi, s.x - Math.cos(s.yaw) * .03, GY + .019, s.z + Math.sin(s.yaw) * .03, s.yaw, CL, TH, CW); else xtCont.setMatrixAt(xi, ZERO);
+  });
+  const tr = TRACKS[trkSel], tp = tr && trackPos(tr, t);
+  xtBody.setMatrixAt(XTS.length, ZERO);
+  if (tp && tp.p && ((!tr.exp && tp.k === 4) || (tr.exp && tp.k === 0))) {
+    const a = tr.t.W(tr.slot.Bk.u, tr.slot.Bk.v1 + .1), g = tr.t.W((tr.t.u0 + tr.t.u1) / 2, tr.t.depth + .35);
+    const yaw = Math.atan2(-(g[1] - a[1]), g[0] - a[0]) + (tr.exp ? Math.PI : 0);
+    setM(xtBody, XTS.length, tp.p[0] + Math.cos(yaw) * .03, GY + .006, tp.p[2] - Math.sin(yaw) * .03, yaw);
+  }
+  xtBody.instanceMatrix.needsUpdate = xtCont.instanceMatrix.needsUpdate = true;
+  if (tp && tp.p) {
+    trkCont.visible = beacon.visible = beacon.ring.visible = true;
+    const yaw = tr.t.yaw + Math.PI / 2;
+    trkCont.position.set(tp.p[0], tp.p[1], tp.p[2]); trkCont.rotation.set(0, tp.k === 1 && !tr.exp || tp.k === 3 && tr.exp ? tr.t.yaw + Math.PI / 2 : yaw, 0);
+    const pulse = 1 + .25 * Math.sin(K.elapsed * 5);
+    beacon.position.set(tp.p[0], tp.p[1] + TH, tp.p[2]); beacon.scale.set(pulse, .6, pulse);
+    beacon.ring.position.set(tp.p[0], tp.p[1] + .005, tp.p[2]); beacon.ring.scale.setScalar(pulse * 1.3);
+    trkPin.textContent = tr.id;
+    place(trkPin, pv.set(tp.p[0], tp.p[1] + .7, tp.p[2]).clone(), true);
+    if (follow) K.controls.target.lerp(new T.Vector3(tp.p[0], tp.p[1], tp.p[2]), .08);
+  } else { trkCont.visible = beacon.visible = beacon.ring.visible = false; trkPin.style.display = 'none'; }
+  for (const p of pins) place(p.el, p.v, labels);
+  const now = Math.floor(K.elapsed * 4);
+  if (now !== lastUI) {
+    lastUI = now;
+    $('k1').textContent = `${docked}/${BERTHS.length}`;
+    $('k2').textContent = `${working}/${QCS.length}`;
+    $('k3').textContent = Math.round(movesDone(t)).toLocaleString('ko-KR');
+    const live = t <= 17.52;
+    $('klive').innerHTML = live ? '' : '<span class="tag p">17:31 이후는 예정</span>';
+    gateUI(t);
+    if (tr) $('tinfo').innerHTML = `<div class="now"><b>${tp.st}</b></div><div style="opacity:.85">${tr.kind} · ${tr.exp ? '수출(선적)' : '수입(양하)'} · ${tr.t.k} ${tr.B.code}선석 · ${tr.v.nm} · 운영선사 ${tr.op}${tr.exp ? ` · 양하항 ${tr.pod}` : ''}</div><ol>${tp.steps.map((s, i) => `<li class="${i < tp.k ? 'done' : i === tp.k ? 'cur' : ''}">${s[0]} <span style="opacity:.75">${hm(s[1])}</span><span class="tag ${s[2] === 'r' ? 'r' : s[2] === 'p' ? 'p' : 's'}">${s[2] === 'r' ? '실제' : s[2] === 'p' ? '시간대 실제' : '모의'}</span></li>`).join('')}</ol>`;
+  }
+}
+// 게이트 반출입 예정(실제)과 혼잡도
+function gateUI(t) {
+  const h = Math.floor(t);
+  for (const tt of TERMS) {
+    const g = REAL.gate[tt.code], el = $('g-' + tt.k); if (!g || !el) continue;
+    const mx = Math.max(...g.filter((_, i) => i % 2 === 0).map((x, i) => x + g[i * 2 + 1]), 1);
+    let bars = '';
+    for (let i = 0; i < 24; i++) { const hh = i + REAL.gate0, n = g[i * 2] + g[i * 2 + 1]; bars += `<i class="${hh === h ? 'now' : ''}" style="height:${Math.max(2, n / mx * 100)}%" title="${hm0(hh)} 반입 ${g[i * 2]} · 반출 ${g[i * 2 + 1]}"></i>`; }
+    const gc = gateCount(t, tt.code), tf = (REAL.traffic[tt.code] || {})[h];
+    el.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:12.5px"><b>${tt.k}</b><span>${gc ? `${hm0(h)}대 반입 ${gc.in} · 반출 ${gc.out}건 예정` : '이 시각 예정 자료 없음'}</span></div><div class="bars" aria-hidden="true">${bars}</div>` +
+      `<div style="font-size:12px;opacity:.85">${tf ? `트럭 반입 회전 ${tf.in}분 · 반출 회전 ${tf.out}분 · 시간당 야드 반입 ${tf.yi}·반출 ${tf.yo}대${tf.wait ? ` · 대기 ${tf.wait}대` : ''}` : '혼잡도 자료 없음 (0~17시만 받음)'}</div>`;
+  }
+}
+
+// ---------- 별 ----------
+function buildStars() {
+  const sp = [];
+  for (let i = 0; i < 500; i++) { const th = Math.random() * 6.283, ph = .08 + Math.random() * 1.2, R = 300; sp.push(Math.cos(th) * Math.cos(ph) * R, Math.sin(ph) * R, Math.sin(th) * Math.cos(ph) * R); }
+  const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(sp, 3));
+  const sm = new T.PointsMaterial({ color: 0xffffff, size: 1.2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false });
+  K.scene.add(new T.Points(sg, sm)); K.timeHooks.push(n => sm.opacity = n * .6);
+}
+
+function buildPanel() {
+  const d = document.createElement('aside'); d.id = 'panel'; d.setAttribute('aria-label', '디지털 트윈 정보');
+  d.innerHTML = `<h2>인천신항 실데이터 트윈</h2>
+  <div class="kpi"><div><b id="k1">-</b><span>접안 선박<span class="tag r">실제</span></span></div><div><b id="k2">-</b><span>작업 중 안벽크레인<span class="tag r">실제</span></span></div><div><b id="k3">-</b><span>오늘 처리 밴<span class="tag p">실적 나눔</span></span></div></div>
+  <div style="font-size:12px;opacity:.85">2026년 12월 18일(금) 하루. 자료는 17:31에 받았습니다. <span id="klive"></span></div>
+  <h3>컨테이너 추적<span class="tag r">번호 실제</span></h3>
+  <div id="trk" role="group" aria-label="추적할 컨테이너"></div>
+  <div id="tinfo" aria-live="off"></div>
+  <button id="follow" aria-pressed="false">카메라 따라가기</button>
+  <h3>게이트 반출입 예정<span class="tag r">실제</span></h3>
+  <div id="g-SNCT"></div><div id="g-HJIT" style="margin-top:6px"></div>
+  <details><summary>오늘 선석 배정과 크레인 작업</summary><div id="sched"></div></details>
+  <details><summary>무엇이 실제이고 무엇이 모의인가</summary>
+  <p><span class="tag r">실제</span> 해안선과 안벽선, 숲, 도로, 터미널 밖 건물, 인천대교(Overture Maps · © OpenStreetMap 기여자, ODbL).</p>
+  <p><span class="tag r">실제</span> 선석 배정과 접안·출항 시각, 안벽크레인 번호와 크레인별 작업 시작·끝 시각, 양하·적하 실적 밴 수: ${REAL.src.api1}. 컨테이너 번호·규격·작업 크레인, 반출입 예정 시각, 시간대별 반출입 예정 건수와 트럭 회전 시간: ${REAL.src.api2}. 17:31 이후는 신고된 예정과 계획 밴 수입니다. 인증키는 페이지에 들어 있지 않습니다.</p>
+  <p><span class="tag p">시간대 실제</span> 크레인이 그 컨테이너를 다룬 시간대는 실제이고, 그 안에서 몇 시 몇 분에 다뤘는지는 모의입니다. 처리 밴 수 누계도 실적을 작업 시간에 고르게 나눈 값입니다.</p>
+  <p><span class="tag s">모의</span> 배 모양(작업량으로 3종 가운데 고름), 접안 방향, 크레인 한 사이클씩의 동작, 야드트랙터·트럭 동작, 야드 적재량과 장치 위치. 공개 API에는 야드 좌표와 실시간 위치(AIS)가 없습니다.</p>
+  <table><tr><th>터미널</th><th>선석</th><th>크레인</th><th>근거</th></tr>${TERMS.map(t => `<tr><td>${t.k}</td><td>${t.berths.join('·')}</td><td>${t.qcs.length}기</td><td>${t.src}</td></tr>`).join('')}</table>
+  <p style="font-size:12px;opacity:.8">두 터미널의 동서 배치와 선석 순서는 추정입니다. 야드는 모두 안벽과 직각인 자동화 블록으로 단순화했습니다. 높이는 1.8배 과장.</p>
+  </details>`;
+  if (innerWidth < 640) d.hidden = true;
+  document.body.appendChild(d);
+  const fm = h => hm(h).replace('17일 ', '전날 ').replace('19일 ', '다음날 ');
+  const rows = [];
+  for (const B of BERTHS) for (const v of B.visits) if (v.dep > 0 && v.arr < 24) rows.push(`<tr><td>${B.name}</td><td>${v.nm}</td><td>${fm(v.arr)}${v.atb ? '' : ' 예정'}</td><td>${fm(v.dep)}</td><td>${v.qcIds.join(' ') || '-'}</td><td>${v.disT}/${v.lodT}</td></tr>`);
+  $('sched').innerHTML = `<table><tr><th>선석</th><th>배</th><th>접안</th><th>출항</th><th>크레인</th><th>양하/적하</th></tr>${rows.join('')}</table><p style="font-size:12px;opacity:.8">양하/적하는 밴 수. 끝난 작업은 실적, 진행 중이거나 남은 작업은 계획 값입니다.</p>`;
+  const tb = $('trk');
+  TRACKS.forEach((tr, i) => { const b = document.createElement('button'); b.textContent = tr.id; b.title = `${tr.exp ? '수출' : '수입'} · ${tr.v.nm}`; b.onclick = () => { trkSel = i; syncTrk(); lastUI = -1; }; tb.appendChild(b); });
+  $('follow').onclick = () => { follow = !follow; $('follow').setAttribute('aria-pressed', follow); };
+  const cr = document.createElement('div'); cr.className = 'credit';
+  cr.innerHTML = '선석·작업·컨테이너·반출입: 인천항만공사(공공데이터포털) · 지형·건물·길: <a href="https://overturemaps.org/">Overture Maps</a> (© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자) · 장비 동작은 모의';
+  document.body.appendChild(cr);
+}
+function syncTrk() { [...$('trk').children].forEach((b, i) => b.setAttribute('aria-pressed', i === trkSel)); }
+function syncSpd() { document.querySelectorAll('[data-sp]').forEach(b => b.setAttribute('aria-pressed', Math.abs(+b.dataset.sp - K.speed) < 1e-4)); }
+
+K.updaters.push(() => update(K.t));
+window.twin = { QCS, BERTHS, TRACKS, TERMS, qcState, qcU };
+K.extra = () => ({ trk: trkSel, view: $('view').value, labels, speed: K.speed });
+K.boot(() => {
+  build();
+  addPins();
+  buildPanel();
+  const d = window.claude?.hot?.data || {};
+  if (typeof d.trk === 'number' && d.trk < TRACKS.length) trkSel = d.trk;
+  if (typeof d.labels === 'boolean') labels = d.labels;
+  if (typeof d.speed === 'number') K.speed = d.speed;
+  syncTrk(); syncSpd(); $('panelBtn').setAttribute('aria-pressed', !$('panel').hidden);
+  $('labels').setAttribute('aria-pressed', labels);
+  document.querySelectorAll('[data-sp]').forEach(b => b.addEventListener('click', () => { K.speed = +b.dataset.sp; syncSpd(); if (!K.playing) $('play').click(); }));
+  $('labels').onclick = () => { labels = !labels; $('labels').setAttribute('aria-pressed', labels); };
+  $('panelBtn').onclick = () => { const p = $('panel'); p.hidden = !p.hidden; $('panelBtn').setAttribute('aria-pressed', !p.hidden); };
+  const setView = k => { const v = VIEWS[k]; follow = false; $('follow').setAttribute('aria-pressed', false); K.camera.position.set(...v.cam); K.controls.target.set(...v.target); };
+  $('view').onchange = () => setView($('view').value);
+  if (d.view && VIEWS[d.view]) { $('view').value = d.view; setView(d.view); }
+  $('home').addEventListener('click', () => { $('view').value = 'all'; follow = false; });
+});
+
+}
+</script>
+</body>
+</html>
