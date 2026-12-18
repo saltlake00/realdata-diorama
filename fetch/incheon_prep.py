@@ -56,7 +56,7 @@ for x in F('infrastructure'):
 out['bridge']=br
 # ---------- 실데이터 ----------
 R=json.load(open('fetch/incheon-out/icn-raw.json',encoding='utf-8'))
-D0=DT.datetime(2026,12,18)
+D0=DT.datetime.strptime(R.get('day','20261218'),'%Y%m%d')
 def H1(s):  # '2026-12-18 09:00'
     s=s.strip();
     if len(s)<16: return None
@@ -115,6 +115,30 @@ for kind in ('imp','exp'):
         _,g,l,v,b0,b1,gt=c
         tr.append({'id':g['cntrNo'],'exp':kind=='exp','term':g['termCd'],'code':v['code'],'call':v['call'],'qc':l['workQcNo'],'w0':b0,'w1':b1,'gate':gt,'sz':l['szCd'],'ty':l['typeCd'],'op':l['operCd'],'pod':g['pod'].strip()})
         if sum(1 for t in tr if t['exp']==(kind=='exp'))>=4: break
+# 받은 컨테이너 전부(양적하 행). [번호, 방문 번호(장면 밖 배면 -1-ships 번호), 크레인, w0, w1, 규격, 종류, 선사, 방향(i 수입/e 수출/u 모름), 게이트 시각, 양하항]
+vis=sorted(vis,key=lambda v:v['arr'])
+vix={(v['term'],v['code'],v['call']):i for i,v in enumerate(vis)}
+gd={}
+for g in R['gate']:
+    if g['termCd'] in('IT001','IT004'): gd[g['cntrNo']]=g
+cn=[];seen_id=set();ships=[];shx={}
+for l in sorted(R['loaddisch'],key=lambda l:l['stvBeginDt']):
+    sc,cl=l['shipCd'].split('-')[:2]; t=TN.get(l['termNm'],'')
+    i=vix.get((t,sc,cl)); b0=H1(l['stvBeginDt'])
+    if b0 is None: continue
+    if i is None:
+        k=(t,sc,cl)
+        if k not in shx: shx[k]=len(ships); ships.append([t,sc,cl,l['shipNm']])
+        i=-1-shx[k]
+    b1=H1(l['stvEndDt'])
+    g=gd.get(l['cntrNo']); gt=H2(g['estDt']) if g else None
+    io_={'O':'i','I':'e'}.get(g['ioCd'],'u') if g and gt is not None else 'u'
+    # 같은 번호라도 다른 항차의 반출입일 수 있다: 배 이름이 다르거나 시각 순서가 맞지 않으면 버린다
+    if io_!='u' and ((g.get('shipNm','').strip() and g['shipNm'].strip()!=l['shipNm'].strip()) or (io_=='i' and gt<b0) or (io_=='e' and gt>(b1 if b1 is not None else b0+12))): io_='u'
+    k=(l['cntrNo'],i)
+    if k in seen_id: continue
+    seen_id.add(k)
+    cn.append([l['cntrNo'],i,l['workQcNo'],b0,b1 if b1 is not None else None,l['szCd'],l['typeCd'],l['operCd'],io_,gt if io_!='u' else None,(g['pod'].strip() if g and io_=='e' else '')])
 # 게이트 시간대별 예정, 혼잡도
 gate=C.defaultdict(lambda:[0]*24*2)
 for g in R['gate']:
@@ -133,12 +157,12 @@ for t,hs in traf.items():
     for h,xs in hs.items():
         f=lambda k:round(sum(int(y[k] or 0) for y in xs)/len(xs),1)
         tf[t][h]={'in':f('turnInTime'),'out':f('turnOutTime'),'wait':f('waitCnt'),'yi':f('yardInCnt'),'yo':f('yardOutCnt'),'st':C.Counter(y['trafficStatus'] for y in xs).most_common(1)[0][0]}
-out['real']={'fetched':'2026-12-18 17:31','terms':{x['termCd']:x['termNm'] for x in R['terms']},'visits':sorted(vis,key=lambda v:v['arr']),'qcw':qcw,'box':out_box,'tracks':tr,
+out['real']={'fetched':R.get('fetched','2026-12-18 17:31'),'day':D0.strftime('%Y-%m-%d'),'cn':cn,'ships':ships,'terms':{x['termCd']:x['termNm'] for x in R['terms']},'visits':vis,'qcw':qcw,'box':out_box,'tracks':tr,
   'gate':{k:v for k,v in gate.items()},'gate0':-6,'traffic':tf,
   'src':{'api1':'인천항만공사_인천항 컨테이너 정보 조회 서비스(선석배정·본선작업)','api2':'인천항만공사_아이컨홈페이지 터미널 정보 조회 서비스(양적하·반출입 예정·혼잡도)'}}
 js=json.dumps(out,ensure_ascii=False,separators=(',',':'))
 open(sys.argv[1],'w',encoding='utf-8').write(js)
 print('land',len(out['land']),'wood',len(out['wood']),'bld',len(bl),'road',len(rd),'bridge',len(br),'size',len(js))
-print('visits',len(vis),'qcw',len(qcw),'box',len(out_box),'tracks',len(tr))
+print('cn',len(cn),C.Counter(c[8] for c in cn),'visits',len(vis),'qcw',len(qcw),'box',len(out_box),'tracks',len(tr))
 for t in tr: print(t)
 print([ (v['term'],v['berth'],v['name'],v['arr'],v['dep']) for v in vis if not v['name']])

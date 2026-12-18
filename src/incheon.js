@@ -1,7 +1,7 @@
 /* 인천신항 컨테이너 실데이터 트윈
    실제: 해안선·숲·건물·도로(Overture Maps / OpenStreetMap), 안벽선(해안선에서 읽음),
          선석 배정과 입출항 시각, 안벽크레인별 본선 작업 시간과 처리 밴 수, 양적하 컨테이너 번호, 반출입 예정 시각, 게이트 혼잡도
-         (인천항만공사 공공데이터, 2026-12-18 17:31 받음).
+         (인천항만공사 공공데이터, 받은 날짜·시각은 DATA.real.day·fetched).
    모의: 배 모양, 크레인 한 사이클씩의 동작, 야드트랙터·트럭 동작, 야드 적재량과 컨테이너의 야드 위치. (시각의 함수라 되감을 수 있다) */
 const T = THREE;
 const $ = id => document.getElementById(id);
@@ -15,7 +15,14 @@ const NY = 3;                      // 크레인 한 대에 붙는 야드트랙�
 K.init({ cam: [-7, 11, 15], target: [0, 0, -.6], fov: 30, shadow: 24, sunAz: .8, maxD: 80, minD: .6, maxPolar: 1.4 });
 K.camera.near = .15; K.camera.far = 600; K.camera.updateProjectionMatrix();
 K.waveAmp = .004;
-K.t = 10.5; K.speed = 1 / 60;
+K.speed = 1 / 60;
+// 시각 기준: 자료 날짜(DATA.real.day) 00:00 KST. 페이지를 열면 지금 한국 시각으로 시작한다.
+const DAY0 = Date.parse(DATA.real.day + 'T00:00:00+09:00');
+const nowH = () => (Date.now() - DAY0) / 3600e3;
+const NOW0 = nowH(), SAME_DAY = NOW0 >= 0 && NOW0 < 24;
+const FETCH_H = (Date.parse(DATA.real.fetched.replace(' ', 'T') + ':00+09:00') - DAY0) / 3600e3;
+K.t = ((NOW0 % 24) + 24) % 24;
+const DAYTXT = (d => `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${'일월화수목금토'[d.getUTCDay()]})`)(new Date(DAY0 + 9 * 3600e3));
 const VIEWS = {
   all: { cam: [-7, 11, 15], target: [0, 0, -.6] },
   wide: { cam: [-2, 26, 30], target: [0, 0, -1.2] },
@@ -364,7 +371,7 @@ function buildPort() {
 }
 
 // ---------- 실제 선석 배정·본선 작업 → 일정 ----------
-// 시각 기준: 2026-12-18 00:00 (KST). t=0~24 가 그날 하루.
+// t=0~24 가 자료 날짜 하루.
 const NAMES = {};
 for (const v of REAL.visits) if (v.name) NAMES[v.code] = v.name;
 for (const w of REAL.qcw) NAMES[w.code] = NAMES[w.code] || w.name;
@@ -379,7 +386,7 @@ function assignReal() {
     let h = 0; for (const ch of r.code) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     const v = { ...r, B, s: work >= 700 ? 0 : work >= 300 ? 1 : 2, dir: h & 1 ? 1 : -1, id: B.visits.length, recs, box, work, nm: shipName(r) };
     v.disT = recs.reduce((s, w) => s + (w.open ? w.disP : w.dis), 0); v.lodT = recs.reduce((s, w) => s + (w.open ? w.lodP : w.lod), 0);
-    B.visits.push(v);
+    B.visits.push(v); r.vo = v;
   }
   // 크레인별 작업 기록
   for (const Q of QCS) {
@@ -528,25 +535,33 @@ function xtState(X, t) {
 const TRACKS = [];
 const KIND = { '20': '20ft', '40': '40ft', '4H': '40ft 하이큐브', '45': '45ft' };
 const TY = { GP: '일반', GE: '일반', RF: '냉동', RE: '냉동', TK: '탱크', FR: '플랫랙', OT: '오픈탑' };
-function prepTracks() {
-  for (const c of REAL.tracks) {
-    const t = TERMS.find(t => t.code === c.term), Q = t && t.qcList.find(Q => Q.id === c.qc);
-    const v = t && t.berthList.flatMap(B => B.visits).find(v => v.code === c.code && v.call === c.call);
-    if (!Q || !v) continue;
-    let h = 0; for (const ch of c.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-    const r = Q.recs.find(r => r.v === v) || { per: 1 / 25 };
-    const tr = { ...c, t, Q, v, B: v.B, Y: YTS[Q.i * NY], kind: `${KIND[c.sz] || c.sz} ${TY[c.ty] || c.ty}`, per: r.per };
-    const w1 = Math.min(c.w1, v.dep - .4);
-    if (!c.exp) { tr.tPick = c.w0 + (.1 + .6 * (h % 1000) / 1000) * (Math.min(w1, c.gate - .6) - c.w0); tr.tYard = tr.tPick + .3; }
-    else { const lo = Math.max(c.w0, v.arr), hi = Math.max(lo + .3, Math.min(w1, 23.5)); tr.tPick = lo + (.1 + .8 * (h % 1000) / 1000) * (hi - lo); tr.tYard = tr.tPick - .3; }
-    tr.tDrop = tr.tPick + r.per;
-    const Bk = blockNear(t, (Q.home + v.B.u) / 2, h % 3), sl = Bk.slots.filter(s => s.h > 0 && s.b > Bk.nb * .2);
-    tr.slot = { Bk, s: sl[h % sl.length] };
-    TRACKS.push(tr);
-  }
+function mkTrack(c) {
+  const t = TERMS.find(t => t.code === c.term), Q = t && t.qcList.find(Q => Q.id === c.qc);
+  const v = c.vo || (t && t.berthList.flatMap(B => B.visits).find(v => v.code === c.code && v.call === c.call));
+  if (!Q || !v) return null;
+  let h = 0; for (const ch of c.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const r = Q.recs.find(r => r.v === v) || { per: 1 / 25 };
+  const tr = { ...c, t, Q, v, B: v.B, Y: YTS[Q.i * NY], kind: `${KIND[c.sz] || c.sz} ${TY[c.ty] || c.ty}`, per: r.per };
+  const w1 = Math.max(c.w0 + .1, Math.min(c.w1 ?? v.dep, v.dep - .4)), gate = c.gate ?? null;
+  if (!c.exp) { tr.tPick = c.w0 + (.1 + .6 * (h % 1000) / 1000) * Math.max(.05, Math.min(w1, gate === null ? w1 : gate - .6) - c.w0); tr.tYard = tr.tPick + .3; }
+  else { const lo = Math.max(c.w0, v.arr), hi = Math.max(lo + .3, Math.min(w1, 23.5)); tr.tPick = lo + (.1 + .8 * (h % 1000) / 1000) * (hi - lo); tr.tYard = tr.tPick - .3; }
+  tr.tDrop = tr.tPick + r.per;
+  const Bk = blockNear(t, (Q.home + v.B.u) / 2, h % 3), sl = Bk.slots.filter(s => s.h > 0 && s.b > Bk.nb * .2);
+  tr.slot = { Bk, s: sl[h % sl.length] };
+  return tr;
+}
+function prepTracks() { for (const c of REAL.tracks) { const tr = mkTrack(c); if (tr) TRACKS.push(tr); } }
+// 받은 컨테이너 전부 (REAL.cn 한 행 -> 추적 입력)
+const DIRN = { i: '수입(양하)', e: '수출(선적)', u: '양하·적하 구분 자료 없음' };
+function cnInfo(row) {
+  const [id, vi, qc, w0, w1, sz, ty, op, dir, gate, pod] = row;
+  const r = vi >= 0 ? REAL.visits[vi] : null, sh = vi < 0 ? REAL.ships[-1 - vi] : null;
+  const term = r ? r.term : sh[0], code = r ? r.code : sh[1], call = r ? r.call : sh[2];
+  const name = r ? (r.vo ? r.vo.nm : shipName(r)) : (sh[3] || sh[1]);
+  return { id, vo: r && r.vo, term, code, call, qc, w0, w1, sz, ty, op, dir, exp: dir === 'e', gate, pod, name };
 }
 const hm0 = h => { let m = Math.round(h * 60); m = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
-const hm = h => (h < 0 ? '17일 ' : h >= 24 ? '19일 ' : '') + hm0(h);
+const hm = h => { const n = Math.floor(h / 24), d = new Date(DAY0 + n * 864e5 + 9 * 3600e3); return (n === 0 ? '' : Math.abs(n) === 1 ? `${d.getUTCDate()}일 ` : `${d.getUTCMonth() + 1}/${d.getUTCDate()} `) + hm0(h); };
 function trackPos(tr, t) {
   const { B, v, Q, t: t0 } = tr, s = SHIPS[v.s];
   const slotPos = () => { const [x, z] = t0.W(tr.slot.s.u, tr.slot.s.v); return [x, GY + (tr.slot.s.h + .02) * TH, z]; };
@@ -555,32 +570,33 @@ function trackPos(tr, t) {
   const onShip = () => shipLocal(B, v, shipPose(B, v, t), bay, s.tiers + .1);
   const crane = f => { const sv = -(s.B / 2 + .045), H = GY + Q.H - .06; const tv = K.lerp(sv, .2, K.smooth(.2, .55, f)); const y = f < .2 ? K.lerp(DECK + s.tiers * TH, H, f / .2) : f < .55 ? H : K.lerp(H, GY + TH, (f - .55) / .45); const [x, z] = t0.W(u, tv); return [x, y - TH, z]; };
   const yt = f => { const p = ytPath(tr.Y, u); const a = along(p.go, f); return [a.x, GY + .03, a.z]; };
+  const G = tr.gate ?? (tr.exp ? -Infinity : Infinity), noG = tr.gate == null;
   const steps = tr.exp
-    ? [['반입 예정 시각 (게이트)', tr.gate, 'r'], ['야드 장치', tr.gate + .25, 's'], ['야드트랙터로 안벽 이동', tr.tYard, 's'], [`${Q.id} 선적`, tr.tPick, 'p'], [`${v.nm} 출항`, v.dep, 'r']]
-    : [[`${v.nm} 접안`, v.arr, 'r'], [`${Q.id} 양하`, tr.tPick, 'p'], ['야드트랙터로 이동', tr.tDrop, 's'], ['야드 장치', tr.tYard, 's'], ['반출 예정 시각 (게이트)', tr.gate, 'r']];
+    ? [['반입 예정 시각 (게이트)', tr.gate, 'r'], ['야드 장치', noG ? null : tr.gate + .25, 's'], ['야드트랙터로 안벽 이동', tr.tYard, 's'], [`${Q.id} 선적`, tr.tPick, 'p'], [`${v.nm} 출항`, v.dep, 'r']]
+    : [[`${v.nm} 접안`, v.arr, 'r'], [`${Q.id} 양하`, tr.tPick, 'p'], ['야드트랙터로 이동', tr.tDrop, 's'], ['야드 장치', tr.tYard, 's'], [noG ? '반출 예정 자료 없음' : '반출 예정 시각 (게이트)', tr.gate, 'r']];
   let p = null, st, k;
   if (!tr.exp) {
     if (t < v.arr - .9) { st = '바다 위 · 입항 전'; k = 0; }
     else if (t < tr.tPick) { p = onShip(); st = t < v.arr ? '입항 중 · 배에 실려 있음' : '선상 · 양하 대기'; k = 0; }
     else if (t < tr.tDrop) { p = crane((t - tr.tPick) / (tr.tDrop - tr.tPick)); st = `${Q.id}가 내리는 중`; k = 1; }
     else if (t < tr.tYard) { p = yt((t - tr.tDrop) / (tr.tYard - tr.tDrop)); st = '야드트랙터로 이동 중'; k = 2; }
-    else if (t < tr.gate) { p = slotPos(); st = `야드 장치 중 · ${tr.slot.Bk.name}`; k = 3; }
-    else if (t < tr.gate + .25) { p = gatePos((t - tr.gate) / .25); st = '외부 트럭으로 반출 중'; k = 4; }
+    else if (t < G) { p = slotPos(); st = `야드 장치 중 · ${tr.slot.Bk.name}`; k = 3; }
+    else if (t < G + .25) { p = gatePos((t - G) / .25); st = '외부 트럭으로 반출 중'; k = 4; }
     else { st = '반출 · 터미널 밖'; k = 5; }
   } else {
-    if (t < tr.gate) { st = '반입 전 · 내륙'; k = 0; }
-    else if (t < tr.gate + .25) { p = gatePos(1 - (t - tr.gate) / .25); st = '외부 트럭으로 반입 중'; k = 0; }
+    if (t < G) { st = '반입 전 · 내륙'; k = 0; }
+    else if (t < G + .25) { p = gatePos(1 - (t - G) / .25); st = '외부 트럭으로 반입 중'; k = 0; }
     else if (t < tr.tYard) { p = slotPos(); st = `야드 장치 중 · 선적 대기 · ${tr.slot.Bk.name}`; k = 1; }
     else if (t < tr.tPick) { p = yt(1 - (t - tr.tYard) / (tr.tPick - tr.tYard)); st = '야드트랙터로 안벽 이동 중'; k = 2; }
     else if (t < tr.tDrop) { p = crane(1 - (t - tr.tPick) / (tr.tDrop - tr.tPick)); st = `${Q.id}가 싣는 중`; k = 3; }
     else if (t <= v.dep + .9) { p = onShip(); st = t <= v.dep ? '선적 완료 · 출항 대기' : '출항 중'; k = 4; }
-    else { st = `항해 중 · ${tr.pod}로`; k = 5; }
+    else { st = `항해 중${tr.pod ? ` · ${tr.pod}로` : ''}`; k = 5; }
   }
   return { p, st, k, steps };
 }
 
 // ---------- 그리기 갱신 ----------
-let trkSel = 0, follow = false, labels = true;
+let trkSel = 0, cur = null, curInfo = null, follow = false, labels = true;
 const pins = [];
 let trkPin, beacon;
 function addPins() {
@@ -688,7 +704,7 @@ function update(t) {
     setM(xtBody, xi, s.x, GY + .006, s.z, s.yaw);
     if (s.has) setM(xtCont, xi, s.x - Math.cos(s.yaw) * .03, GY + .019, s.z + Math.sin(s.yaw) * .03, s.yaw, CL, TH, CW); else xtCont.setMatrixAt(xi, ZERO);
   });
-  const tr = TRACKS[trkSel], tp = tr && trackPos(tr, t);
+  const tr = cur, tp = tr && trackPos(tr, t);
   xtBody.setMatrixAt(XTS.length, ZERO);
   if (tp && tp.p && ((!tr.exp && tp.k === 4) || (tr.exp && tp.k === 0))) {
     const a = tr.t.W(tr.slot.Bk.u, tr.slot.Bk.v1 + .1), g = tr.t.W((tr.t.u0 + tr.t.u1) / 2, tr.t.depth + .35);
@@ -714,10 +730,10 @@ function update(t) {
     $('k1').textContent = `${docked}/${BERTHS.length}`;
     $('k2').textContent = `${working}/${QCS.length}`;
     $('k3').textContent = Math.round(movesDone(t)).toLocaleString('ko-KR');
-    const live = t <= 17.52;
-    $('klive').innerHTML = live ? '' : '<span class="tag p">17:31 이후는 예정</span>';
+    const live = t <= FETCH_H;
+    $('klive').innerHTML = live ? '' : `<span class="tag p">${hm0(FETCH_H)} 이후는 예정</span>`;
     gateUI(t);
-    if (tr) $('tinfo').innerHTML = `<div class="now"><b>${tp.st}</b></div><div style="opacity:.85">${tr.kind} · ${tr.exp ? '수출(선적)' : '수입(양하)'} · ${tr.t.k} ${tr.B.code}선석 · ${tr.v.nm} · 운영선사 ${tr.op}${tr.exp ? ` · 양하항 ${tr.pod}` : ''}</div><ol>${tp.steps.map((s, i) => `<li class="${i < tp.k ? 'done' : i === tp.k ? 'cur' : ''}">${s[0]} <span style="opacity:.75">${hm(s[1])}</span><span class="tag ${s[2] === 'r' ? 'r' : s[2] === 'p' ? 'p' : 's'}">${s[2] === 'r' ? '실제' : s[2] === 'p' ? '시간대 실제' : '모의'}</span></li>`).join('')}</ol>`;
+    if (tr) $('tinfo').innerHTML = `<div class="now"><b>${tr.id}</b> · ${tp.st}</div><div style="opacity:.85">${tr.kind} · ${DIRN[tr.dir || (tr.exp ? 'e' : 'i')]}${tr.dir === 'u' ? ' (양하로 가정해 그림)' : ''} · ${tr.t.k} ${tr.B.code}선석 · ${tr.v.nm} · 운영선사 ${tr.op}${tr.exp && tr.pod ? ` · 양하항 ${tr.pod}` : ''}</div><ol>${tp.steps.map((s, i) => `<li class="${i < tp.k ? 'done' : i === tp.k ? 'cur' : ''}">${s[0]} <span style="opacity:.75">${s[1] == null ? '' : hm(s[1])}</span>${s[1] == null ? '' : `<span class="tag ${s[2] === 'r' ? 'r' : s[2] === 'p' ? 'p' : 's'}">${s[2] === 'r' ? '실제' : s[2] === 'p' ? '시간대 실제' : '모의'}</span>`}</li>`).join('')}</ol>`;
   }
 }
 // 게이트 반출입 예정(실제)과 혼잡도
@@ -730,7 +746,7 @@ function gateUI(t) {
     for (let i = 0; i < 24; i++) { const hh = i + REAL.gate0, n = g[i * 2] + g[i * 2 + 1]; bars += `<i class="${hh === h ? 'now' : ''}" style="height:${Math.max(2, n / mx * 100)}%" title="${hm0(hh)} 반입 ${g[i * 2]} · 반출 ${g[i * 2 + 1]}"></i>`; }
     const gc = gateCount(t, tt.code), tf = (REAL.traffic[tt.code] || {})[h];
     el.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:12.5px"><b>${tt.k}</b><span>${gc ? `${hm0(h)}대 반입 ${gc.in} · 반출 ${gc.out}건 예정` : '이 시각 예정 자료 없음'}</span></div><div class="bars" aria-hidden="true">${bars}</div>` +
-      `<div style="font-size:12px;opacity:.85">${tf ? `트럭 반입 회전 ${tf.in}분 · 반출 회전 ${tf.out}분 · 시간당 야드 반입 ${tf.yi}·반출 ${tf.yo}대${tf.wait ? ` · 대기 ${tf.wait}대` : ''}` : '혼잡도 자료 없음 (0~17시만 받음)'}</div>`;
+      `<div style="font-size:12px;opacity:.85">${tf ? `트럭 반입 회전 ${tf.in}분 · 반출 회전 ${tf.out}분 · 시간당 야드 반입 ${tf.yi}·반출 ${tf.yo}대${tf.wait ? ` · 대기 ${tf.wait}대` : ''}` : `혼잡도 자료 없음 (0~${Math.floor(FETCH_H)}시만 받음)`}</div>`;
   }
 }
 
@@ -747,9 +763,12 @@ function buildPanel() {
   const d = document.createElement('aside'); d.id = 'panel'; d.setAttribute('aria-label', '디지털 트윈 정보');
   d.innerHTML = `<h2>인천신항 실데이터 트윈</h2>
   <div class="kpi"><div><b id="k1">-</b><span>접안 선박<span class="tag r">실제</span></span></div><div><b id="k2">-</b><span>작업 중 안벽크레인<span class="tag r">실제</span></span></div><div><b id="k3">-</b><span>오늘 처리 밴<span class="tag p">실적 나눔</span></span></div></div>
-  <div style="font-size:12px;opacity:.85">2026년 12월 18일(금) 하루. 자료는 17:31에 받았습니다. <span id="klive"></span></div>
+  <div style="font-size:12px;opacity:.85">${DAYTXT} 하루. 자료는 ${hm0(FETCH_H)}에 받았습니다. ${SAME_DAY ? '지금 시각으로 시작합니다.' : '지금과 같은 시각으로 시작합니다(자료는 그날 것).'} <button id="nowBtn">지금</button> <span id="klive"></span></div>
   <h3>컨테이너 추적<span class="tag r">번호 실제</span></h3>
-  <div id="trk" role="group" aria-label="추적할 컨테이너"></div>
+  <div id="trk" role="group" aria-label="추천 컨테이너"></div>
+  <div class="qrow"><input id="q" type="search" placeholder="번호 검색 (예: ${REAL.cn[0] ? REAL.cn[0][0].slice(0, 4) : 'ABCD'})" aria-label="컨테이너 번호 검색" autocomplete="off" spellcheck="false">
+  <select id="qf" aria-label="목록 거르기"><option value="">전체</option><option value="now">지금 전후 작업</option><option value="i">수입</option><option value="e">수출</option><option value="u">구분 없음</option><option value="x">장면 밖 배</option></select></div>
+  <div id="qn" style="font-size:12px;opacity:.8"></div><div id="qr" role="listbox" aria-label="컨테이너 목록"></div>
   <div id="tinfo" aria-live="off"></div>
   <button id="follow" aria-pressed="false">카메라 따라가기</button>
   <h3>게이트 반출입 예정<span class="tag r">실제</span></h3>
@@ -757,7 +776,7 @@ function buildPanel() {
   <details><summary>오늘 선석 배정과 크레인 작업</summary><div id="sched"></div></details>
   <details><summary>무엇이 실제이고 무엇이 모의인가</summary>
   <p><span class="tag r">실제</span> 해안선과 안벽선, 숲, 도로, 터미널 밖 건물, 인천대교(Overture Maps · © OpenStreetMap 기여자, ODbL).</p>
-  <p><span class="tag r">실제</span> 선석 배정과 접안·출항 시각, 안벽크레인 번호와 크레인별 작업 시작·끝 시각, 양하·적하 실적 밴 수: ${REAL.src.api1}. 컨테이너 번호·규격·작업 크레인, 반출입 예정 시각, 시간대별 반출입 예정 건수와 트럭 회전 시간: ${REAL.src.api2}. 17:31 이후는 신고된 예정과 계획 밴 수입니다. 인증키는 페이지에 들어 있지 않습니다.</p>
+  <p><span class="tag r">실제</span> 선석 배정과 접안·출항 시각, 안벽크레인 번호와 크레인별 작업 시작·끝 시각, 양하·적하 실적 밴 수: ${REAL.src.api1}. 컨테이너 번호·규격·작업 크레인, 반출입 예정 시각, 시간대별 반출입 예정 건수와 트럭 회전 시간: ${REAL.src.api2}. ${hm0(FETCH_H)} 이후는 신고된 예정과 계획 밴 수입니다. 컨테이너 ${REAL.cn.length.toLocaleString('ko-KR')}개는 양적하 자료에 있는 전부이고, 수입·수출 구분은 반출입 예정에 같은 번호가 있을 때만 압니다. 인증키는 페이지에 들어 있지 않습니다.</p>
   <p><span class="tag p">시간대 실제</span> 크레인이 그 컨테이너를 다룬 시간대는 실제이고, 그 안에서 몇 시 몇 분에 다뤘는지는 모의입니다. 처리 밴 수 누계도 실적을 작업 시간에 고르게 나눈 값입니다.</p>
   <p><span class="tag s">모의</span> 배 모양(작업량으로 3종 가운데 고름), 접안 방향, 크레인 한 사이클씩의 동작, 야드트랙터·트럭 동작, 야드 적재량과 장치 위치. 공개 API에는 야드 좌표와 실시간 위치(AIS)가 없습니다.</p>
   <table><tr><th>터미널</th><th>선석</th><th>크레인</th><th>근거</th></tr>${TERMS.map(t => `<tr><td>${t.k}</td><td>${t.berths.join('·')}</td><td>${t.qcs.length}기</td><td>${t.src}</td></tr>`).join('')}</table>
@@ -770,24 +789,54 @@ function buildPanel() {
   for (const B of BERTHS) for (const v of B.visits) if (v.dep > 0 && v.arr < 24) rows.push(`<tr><td>${B.name}</td><td>${v.nm}</td><td>${fm(v.arr)}${v.atb ? '' : ' 예정'}</td><td>${fm(v.dep)}</td><td>${v.qcIds.join(' ') || '-'}</td><td>${v.disT}/${v.lodT}</td></tr>`);
   $('sched').innerHTML = `<table><tr><th>선석</th><th>배</th><th>접안</th><th>출항</th><th>크레인</th><th>양하/적하</th></tr>${rows.join('')}</table><p style="font-size:12px;opacity:.8">양하/적하는 밴 수. 끝난 작업은 실적, 진행 중이거나 남은 작업은 계획 값입니다.</p>`;
   const tb = $('trk');
-  TRACKS.forEach((tr, i) => { const b = document.createElement('button'); b.textContent = tr.id; b.title = `${tr.exp ? '수출' : '수입'} · ${tr.v.nm}`; b.onclick = () => { trkSel = i; syncTrk(); lastUI = -1; }; tb.appendChild(b); });
+  TRACKS.forEach((tr, i) => { const b = document.createElement('button'); b.textContent = tr.id; b.title = `${tr.exp ? '수출' : '수입'} · ${tr.v.nm}`; b.onclick = () => pick(tr); tb.appendChild(b); });
+  $('q').oninput = $('qf').onchange = listCn;
+  $('nowBtn').onclick = () => K.setTime(nowH());
+  listCn();
   $('follow').onclick = () => { follow = !follow; $('follow').setAttribute('aria-pressed', follow); };
   const cr = document.createElement('div'); cr.className = 'credit';
   cr.innerHTML = '선석·작업·컨테이너·반출입: 인천항만공사(공공데이터포털) · 지형·건물·길: <a href="https://overturemaps.org/">Overture Maps</a> (© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자) · 장비 동작은 모의';
   document.body.appendChild(cr);
 }
-function syncTrk() { [...$('trk').children].forEach((b, i) => b.setAttribute('aria-pressed', i === trkSel)); }
+function syncTrk() { [...$('trk').children].forEach((b, i) => b.setAttribute('aria-pressed', TRACKS[i] === cur)); [...$('qr').children].forEach(b => b.setAttribute('aria-selected', !!cur && b.dataset.id === cur.id)); }
+function pick(tr, info) {
+  cur = tr; curInfo = info || null; lastUI = -1; syncTrk();
+  if (!tr && info) {
+    const fm = h => h == null ? '-' : hm(h);
+    $('tinfo').innerHTML = `<div class="now"><b>${info.id}</b> · 장면 밖 배</div><div style="opacity:.85">${KIND[info.sz] || info.sz} ${TY[info.ty] || info.ty} · ${DIRN[info.dir]} · ${info.term === 'IT001' ? 'SNCT' : info.term === 'IT004' ? 'HJIT' : info.term} · ${info.name} · ${info.qc} · 작업 ${fm(info.w0)}~${fm(info.w1)}${info.gate != null ? ` · 게이트 ${fm(info.gate)}` : ''}</div><p style="font-size:12px;opacity:.8">이 배는 이 장면의 시간대(전날 16시~다음날 8시)에 선석에 없어서 움직임은 그리지 않습니다.</p>`;
+  }
+}
+function pickRow(row) { const c = cnInfo(row); const tr = c.vo ? mkTrack(c) : null; pick(tr, tr ? null : c); }
+const win1 = r => r[4] ?? (r[1] >= 0 ? REAL.visits[r[1]].dep : r[3] + 1);
+function listCn() {
+  const q = $('q').value.trim().toUpperCase().replace(/\s+/g, ''), f = $('qf').value, t = K.t;
+  const hit = REAL.cn.filter(r => (!q || r[0].includes(q)) && (!f || (f === 'x' ? r[1] < 0 : f === 'now' ? r[1] >= 0 && r[3] <= t + 3 && win1(r) >= t - 1 : r[8] === f && r[1] >= 0)));
+  const gp = r => r[1] < 0 ? 1e6 + Math.abs(r[3] - t) : Math.max(0, r[3] - t, t - win1(r));
+  hit.sort((a, b) => gp(a) - gp(b));
+  $('qn').textContent = `${hit.length.toLocaleString('ko-KR')}개${hit.length > 60 ? ' 가운데 60개' : ''} · 전체 ${REAL.cn.length.toLocaleString('ko-KR')}개`;
+  const box = $('qr'); box.textContent = '';
+  for (const r of hit.slice(0, 60)) {
+    const c = cnInfo(r), b = document.createElement('button');
+    b.dataset.id = r[0]; b.setAttribute('role', 'option');
+    b.innerHTML = `<b>${r[0]}</b> <span>${{ i: '수입', e: '수출', u: '구분 없음' }[r[8]]} · ${c.name} · ${r[2]} ${hm(r[3])}</span>`;
+    b.onclick = () => pickRow(r); box.appendChild(b);
+  }
+  syncTrk();
+}
 function syncSpd() { document.querySelectorAll('[data-sp]').forEach(b => b.setAttribute('aria-pressed', Math.abs(+b.dataset.sp - K.speed) < 1e-4)); }
 
 K.updaters.push(() => update(K.t));
-window.twin = { QCS, BERTHS, TRACKS, TERMS, qcState, qcU };
-K.extra = () => ({ trk: trkSel, view: $('view').value, labels, speed: K.speed });
+window.twin = { QCS, BERTHS, TRACKS, TERMS, REAL, qcState, qcU, pickRow, get cur() { return cur; } };
+K.extra = () => ({ trkId: cur ? cur.id : curInfo ? curInfo.id : null, view: $('view').value, labels, speed: K.speed });
 K.boot(() => {
   build();
   addPins();
   buildPanel();
   const d = window.claude?.hot?.data || {};
-  if (typeof d.trk === 'number' && d.trk < TRACKS.length) trkSel = d.trk;
+  // 처음 고르는 컨테이너: 지금 크레인이 다루는 것(장면 안 배), 없으면 추천 목록 첫 번째
+  cur = TRACKS[0] || null;
+  { const gap = r => Math.max(0, r[3] - K.t, K.t - win1(r)) + (r[8] === 'u' ? .5 : 0); let r = null; for (const x of REAL.cn) if (x[1] >= 0 && REAL.visits[x[1]].vo && (!r || gap(x) < gap(r))) r = x; if (r) { const tr = mkTrack(cnInfo(r)); if (tr) cur = tr; } }
+  if (typeof d.trkId === 'string') { const r = REAL.cn.find(r => r[0] === d.trkId); const ft = TRACKS.find(x => x.id === d.trkId); if (ft) cur = ft; else if (r) pickRow(r); }
   if (typeof d.labels === 'boolean') labels = d.labels;
   if (typeof d.speed === 'number') K.speed = d.speed;
   syncTrk(); syncSpd(); $('panelBtn').setAttribute('aria-pressed', !$('panel').hidden);
