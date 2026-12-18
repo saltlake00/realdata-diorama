@@ -1,0 +1,11 @@
+time: 2026-12-18T09:02:55Z
+http 401 ip 27.101.236.63
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenAPI_ServiceResponse>
+<cmmMsgHeader>
+  <errMsg>SERVICE_KEY_IS_NULL</errMsg>
+  <returnAuthMsg>서비스 접근거부</returnAuthMsg>
+  <returnReasonCode>20</returnReasonCode>
+</cmmMsgHeader>
+</OpenAPI_ServiceResponse>
